@@ -31,6 +31,3 @@ npm run test:e2e  # Playwright (Headless Chromium) E2E ＆ レイアウト検証
 ## デプロイ・拡張方針
 - `main` ブランチへのプッシュで GitHub Actions（`.github/workflows/deploy-pages.yml`）がテスト・ビルド・GitHub Pages 公開を自動実行します。
 - 本アプリは完全静的 PWA として GitHub Pages 単体で本番運用可能です。将来的に全端末共通のリアルタイム先着カウンター等が必要になった場合は、Cloudflare Workers + KV を API として追加接続する構成を想定しています。
-
-## 同期テスト履歴
-- 2026-12-07: VM 上で `gh repo clone` による再同期および `README.md` の編集・コミット・プッシュの動作確認を実施。

@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+  <meta name="theme-color" content="#2D4B22">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>第15回 堺よさこいかえる祭り｜デジタルスタンプラリー</title>
+  <meta name="description" content="2027年2月28日開催・第15回 堺よさこいかえる祭りの大仙公園デジタルスタンプラリー。4つのスポットをめぐって景品をゲットしよう！">
+  <meta property="og:title" content="第15回 堺よさこいかえる祭り｜デジタルスタンプラリー">
+  <meta property="og:description" content="4つのスポットをめぐってスタンプを集めよう！先着10名さまにお菓子の詰め合わせ、11名さま以降もうまい棒2本プレゼント！">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="./ogp.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Noto+Sans+Mono:wght@600;700&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap" rel="stylesheet">
+</head>
+<body>
+  <canvas id="confettiCanvas" aria-hidden="true"></canvas>
+  <div id="toastBar" class="toast-bar" role="status" aria-live="polite"></div>
+
+  <video
+    id="qrHiddenVideo"
+    class="hidden-capture-video"
+    autoplay
+    playsinline
+    webkit-playsinline="true"
+    muted
+    disablePictureInPicture
+    disableRemotePlayback
+  ></video>
+
+  <div class="app-shell">
+    <div class="matsuri-bunting" aria-hidden="true"></div>
+
+    <!-- Slim Header -->
+    <header class="site-header">
+      <div class="header-bar">
+        <div class="header-brand">
+          <span id="secretEditionBadge" class="edition-pill">第15回 2027.2.28</span>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="btnToggleFurigana" class="header-pill-btn" aria-pressed="true">
+            <span class="furi-indicator" aria-hidden="true"></span>
+            <span id="furiganaBtnLabel">ふりがな ON</span>
+          </button>
+          <button type="button" id="btnOpenSettings" class="header-icon-btn" aria-label="設定をひらく">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+            <span>設定</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="header-title-row">
+        <h1 class="site-title has-ruby">
+          <ruby>堺<rt>さかい</rt></ruby>よさこいかえる<ruby>祭<rt>まつ</rt></ruby>り
+        </h1>
+        <button type="button" id="btnOpenPlayers" class="player-switch-pill" aria-label="参加者の切り替え・追加">
+          <img id="headerPlayerAvatar" class="player-switch-avatar" src="./assets/frog-mascot.webp" alt="">
+          <span id="headerPlayerName" class="player-switch-name">ひとりめ</span>
+          <span aria-hidden="true">▾</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="main-view">
+      <!-- TAB 1: スタンプ帳 -->
+      <section id="panel-rally" class="view-panel is-active" role="tabpanel" aria-labelledby="nav-rally">
+        <div class="hero-progress-card">
+          <div class="hero-progress-grid">
+            <button type="button" id="btnMascotCheer" class="mascot-btn" aria-label="公式かえるキャラクターをタップして応援メッセージを見る">
+              <img id="mascotDisplayImg" class="mascot-img" src="./assets/mascot-dance.gif" alt="堺よさこいかえる祭り 公式キャラクター">
+              <span class="mascot-tap-bar">タップで応援！</span>
+            </button>
+
+            <div class="hero-speech-col">
+              <p id="mascotSpeechText" class="speech-text">
+                4つのスポット、どこからスタートしてもOKケロ！QRコードをさがそう！
+              </p>
+              <div class="progress-row">
+                <span>あつめたスタンプ</span>
+                <span class="tabular-nums"><strong id="stampCountText" class="progress-num">0</strong> / 4</span>
+              </div>
+              <div id="progressSegments" class="progress-segments" aria-hidden="true">
+                <span class="progress-seg"></span>
+                <span class="progress-seg"></span>
+                <span class="progress-seg"></span>
+                <span class="progress-seg"></span>
+              </div>
+            </div>
+          </div>
+
+          <button type="button" id="btnPrizeStrip" class="prize-info-strip">
+            <span class="prize-strip-main">
+              <span id="prizeBadgePill" class="prize-badge-pill">景品あり</span>
+              <span id="prizeStripText">先着10名にお菓子・以降もうまい棒2本！</span>
+            </span>
+            <span class="prize-strip-arrow">みる ▶</span>
+          </button>
+        </div>
+
+        <!-- 4/4 Complete Celebration Banner (Hidden until 4/4) -->
+        <div id="completeCelebrationSlot" style="display:none;"></div>
+
+        <!-- 2x2 Stamp Ledger -->
+        <div class="ledger-card">
+          <div class="ledger-head">
+            <h2 class="ledger-title has-ruby">
+              <ruby>巡<rt>じゅん</rt></ruby><ruby>回<rt>かい</rt></ruby>スタンプ<ruby>台<rt>だい</rt></ruby><ruby>帳<rt>ちょう</rt></ruby>
+            </h2>
+            <span class="start-tag">どこからでもOK</span>
+          </div>
+          <div id="stampGrid" class="stamp-grid"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: 会場マップ・お楽しみ -->
+      <section id="panel-map" class="view-panel" role="tabpanel" aria-labelledby="nav-map">
+        <div class="dads-card">
+          <h2 class="section-h2 has-ruby">
+            スタンプ＆<ruby>会<rt>かい</rt></ruby><ruby>場<rt>じょう</rt></ruby>マップ
+          </h2>
+          <div class="map-switch-bar" role="group" aria-label="マップ切り替え">
+            <button type="button" id="btnShowParkMap" class="map-switch-btn is-selected">
+              大仙公園スタンプ図
+            </button>
+            <button type="button" id="btnShowCityMap" class="map-switch-btn">
+              全3会場アクセス図
+            </button>
+          </div>
+
+          <div id="parkMapContainer">
+            <div id="parkMapSvgSlot" class="svg-map-frame"></div>
+            <p class="map-legend">
+              赤い枠（SPOT 01〜04）をタップすると、場所のヒントやスタンプ状況が確認できます。
+            </p>
+          </div>
+
+          <div id="cityMapContainer" style="display:none;">
+            <div id="cityMapSvgSlot" class="svg-map-frame" style="background-color:#F7F5EE;"></div>
+            <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-top:10px;">
+              <a class="dads-btn dads-btn-outline" style="min-height:44px; font-size:0.8rem; padding:6px 8px;" href="https://www.google.com/maps/search/?api=1&query=%E5%A4%A7%E4%BB%99%E5%85%AC%E5%9C%92+%E5%A4%A7%E8%8A%9D%E7%94%9F%E5%BA%83%E5%A0%B4+%E5%A0%BA%E5%B8%82" target="_blank" rel="noopener noreferrer">大仙公園の地図</a>
+              <a class="dads-btn dads-btn-outline" style="min-height:44px; font-size:0.8rem; padding:6px 8px;" href="https://www.google.com/maps/search/?api=1&query=%E5%9B%BD%E9%9A%9C%E9%9A%9C%E5%AE%B3%E8%80%85%E4%BA%A4%E6%B5%81%E3%82%BB%E3%83%B3%E3%82%BF%E3%83%BC+%E3%83%93%E3%83%83%E3%82%B0%E3%83%BB%E3%82%A2%E3%82%A4" target="_blank" rel="noopener noreferrer">ビッグ・アイの地図</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Official CG Perspective & Festival Highlights -->
+        <div class="dads-card">
+          <h2 class="section-h2 has-ruby">
+            かえる<ruby>祭<rt>まつ</rt></ruby>り お<ruby>楽<rt>たの</rt></ruby>しみガイド
+          </h2>
+
+          <div class="venue-photo-card">
+            <img src="./assets/daisen-park-cg.webp" alt="第15回 大仙公園 大芝生広場 会場イメージ" loading="lazy">
+            <div class="venue-photo-caption">大仙公園 大芝生広場 会場イメージ（演舞ステージ・縁日・ふわふわ遊具）</div>
+          </div>
+
+          <div class="fun-list">
+            <div class="fun-item">
+              <div class="fun-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#C9171E" stroke-width="2.2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+              </div>
+              <div>
+                <h3 class="fun-title">大旗＆衣装で記念撮影・ミニ旗工作</h3>
+                <p class="fun-desc">よさこいブースで本物の衣装や大旗を使った写真撮影や工作にチャレンジできます。</p>
+              </div>
+            </div>
+
+            <div class="fun-item">
+              <div class="fun-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2D4B22" stroke-width="2.2"><circle cx="12" cy="8" r="5"/><path d="M3 21v-2a7 7 0 0 1 14 0v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              </div>
+              <div>
+                <h3 class="fun-title">フィナーレはみんなで「総踊り」</h3>
+                <p class="fun-desc">お客さんも踊り子も一緒に踊れる総踊り！はじめての方もお子さまも大歓迎です。</p>
+              </div>
+            </div>
+
+            <div class="fun-item">
+              <div class="fun-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8C331E" stroke-width="2.2"><rect x="3" y="11" width="18" height="10" rx="1"/><path d="M12 3l9 8H3l9-8z"/></svg>
+              </div>
+              <div>
+                <h3 class="fun-title">縁日・ふわふわ遊具・高知物産展</h3>
+                <p class="fun-desc">射的・輪投げ・スーパーボールすくいやふわふわ遊具、キッチンカーまで一日たっぷり遊べます。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <a class="sns-link-card" href="https://www.instagram.com/sakai_kaeru/" target="_blank" rel="noopener noreferrer">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <div style="width:40px; height:40px; border-radius:8px; background:#C9171E; color:#FFF; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <rect x="2" y="2" width="20" height="20" rx="4"/>
+                <circle cx="12" cy="12" r="4.5"/>
+                <circle cx="17.5" cy="6.5" r="1" fill="currentColor"/>
+              </svg>
+            </div>
+            <div>
+              <div style="font-family:var(--font-heading); font-weight:900; font-size:0.92rem;">公式Instagram @sakai_kaeru</div>
+              <div style="font-size:0.76rem; color:var(--color-text-secondary); font-weight:700;">タイムテーブル・当日の最新情報はこちら</div>
+            </div>
+          </div>
+          <span style="font-family:var(--font-heading); font-weight:900; color:var(--color-brand-primary); white-space:nowrap;">開く ▶</span>
+        </a>
+      </section>
+
+      <!-- TAB 3: 景品引換証 -->
+      <section id="panel-voucher" class="view-panel" role="tabpanel" aria-labelledby="nav-voucher">
+        <div id="voucherCard" class="voucher-card is-locked">
+          <div class="voucher-header">
+            <span class="voucher-title has-ruby">
+              <ruby>景<rt>けい</rt></ruby><ruby>品<rt>ひん</rt></ruby><ruby>引<rt>ひき</rt></ruby><ruby>換<rt>かえ</rt></ruby><ruby>証<rt>しょう</rt></ruby>
+            </span>
+            <span id="voucherStatusPill" class="voucher-pill">あと4個</span>
+          </div>
+          <div id="voucherBodyContent" class="voucher-body"></div>
+        </div>
+
+        <div class="dads-card">
+          <h2 class="section-h2">景品のご案内</h2>
+          <div class="prize-tier-list">
+            <div class="prize-tier-item">
+              <span class="prize-tier-badge is-highlight">先着10名さま</span>
+              <div style="font-size:0.86rem; font-weight:700;">お菓子の詰め合わせ（10種入り）</div>
+            </div>
+            <div class="prize-tier-item">
+              <span class="prize-tier-badge">11名さま以降</span>
+              <div style="font-size:0.86rem; font-weight:700;">うまい棒 2本プレゼント（なくなり次第終了）</div>
+            </div>
+          </div>
+          <p style="margin:0; font-size:0.8rem; color:var(--color-text-secondary); font-weight:700;">
+            引換場所：大仙公園 <strong>よさこいブース（体験・景品引換窓口）</strong><br>
+            ※おひとり様1回かぎり。きょうだい分のスタンプ帳は、ヘッダー右上の参加者切替からそれぞれご提示ください。
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>主催：祭りFES実行委員会（入場無料・10:00〜18:00）</span>
+      <button type="button" id="btnStaffLoginTrigger" class="staff-trigger-btn">スタッフメニュー</button>
+    </footer>
+
+    <!-- Bottom Fixed Dock: Primary CTA + 3-Tab Bottom Nav -->
+    <div class="bottom-dock">
+      <div class="bottom-cta-wrap">
+        <button type="button" id="btnPrimaryCta" class="dads-btn dads-btn-vermilion">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+            <path d="M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4"/>
+            <rect x="7" y="7" width="4" height="4" fill="currentColor"/>
+            <rect x="13" y="7" width="4" height="4" fill="currentColor"/>
+            <rect x="7" y="13" width="4" height="4" fill="currentColor"/>
+            <path d="M13 13h4v4h-4z"/>
+          </svg>
+          <span id="primaryCtaLabel">QRコードをよみとる</span>
+        </button>
+      </div>
+
+      <nav class="bottom-nav" role="tablist" aria-label="メインナビゲーション">
+        <button type="button" id="nav-rally" class="nav-item-btn" role="tab" aria-selected="true" aria-controls="panel-rally" data-tab="rally">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+          </svg>
+          <span>スタンプ帳</span>
+        </button>
+
+        <button type="button" id="nav-map" class="nav-item-btn" role="tab" aria-selected="false" aria-controls="panel-map" data-tab="map">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/>
+            <line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/>
+          </svg>
+          <span>会場マップ</span>
+        </button>
+
+        <button type="button" id="nav-voucher" class="nav-item-btn" role="tab" aria-selected="false" aria-controls="panel-voucher" data-tab="voucher">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/>
+            <line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/>
+            <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>
+          </svg>
+          <span>景品引換</span>
+          <span id="navVoucherBadge" class="nav-badge-dot" style="display:none;">OK</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- MODAL 1: QR Scanner Bottom Sheet -->
+  <div id="scannerModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="scannerModalTitle">
+    <div class="modal-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="modal-head">
+        <h2 id="scannerModalTitle" class="modal-title">QRコードをよみとる</h2>
+        <button type="button" id="btnCloseScanner" class="close-btn">
+          <span aria-hidden="true">✕</span>
+          <span>とじる</span>
+        </button>
+      </div>
+
+      <div class="scanner-stage">
+        <canvas id="qrLiveCanvas" width="360" height="360"></canvas>
+        <div class="scan-reticle" aria-hidden="true">
+          <div class="scan-laser-line"></div>
+        </div>
+        <div id="cameraStatusOverlay" style="position:absolute; bottom:8px; left:8px; right:8px; background:rgba(0,0,0,0.82); color:#FFFFFF; padding:6px 10px; border-radius:6px; font-size:0.78rem; font-weight:700; text-align:center;">
+          カメラを起動しています…
+        </div>
+      </div>
+
+      <div style="margin-bottom:12px;">
+        <label for="qrFileInput" class="dads-btn dads-btn-outline" style="min-height:46px; font-size:0.88rem; cursor:pointer;">
+          <span>写真からよみとる</span>
+        </label>
+        <input type="file" id="qrFileInput" accept="image/*" capture="environment" style="display:none;">
+      </div>
+
+      <div style="border-top:1.5px solid var(--color-border-subtle); padding-top:10px;">
+        <label for="passcodeInput" style="display:block; font-size:0.82rem; font-weight:700;">
+          カメラが使えない場合はポスターの「4けた番号」を入力：
+        </label>
+        <form id="passcodeForm" class="dads-input-row">
+          <input type="text" id="passcodeInput" class="dads-input" inputmode="numeric" maxlength="16" placeholder="例: 2801" aria-label="ポスターの4けた番号">
+          <button type="submit" class="dads-btn dads-btn-primary" style="width:auto; min-width:92px;">
+            <span>押印</span>
+          </button>
+        </form>
+        <p id="scannerFeedbackMsg" style="margin:6px 0 0; font-size:0.8rem; font-weight:700; color:var(--color-accent-vermilion); min-height:1.2em;"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Spot Detail Bottom Sheet -->
+  <div id="spotModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="spotModalTitle">
+    <div class="modal-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="modal-head">
+        <h2 id="spotModalTitle" class="modal-title">スポット詳細</h2>
+        <button type="button" id="btnCloseSpotModal" class="close-btn">
+          <span aria-hidden="true">✕</span>
+          <span>とじる</span>
+        </button>
+      </div>
+      <div id="spotModalBody"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Sibling / Family Switcher Bottom Sheet -->
+  <div id="playersModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="playersModalTitle">
+    <div class="modal-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="modal-head">
+        <h2 id="playersModalTitle" class="modal-title">参加者の切り替え・追加</h2>
+        <button type="button" id="btnClosePlayersModal" class="close-btn">
+          <span aria-hidden="true">✕</span>
+          <span>とじる</span>
+        </button>
+      </div>
+      <p style="margin:0 0 10px; font-size:0.84rem; font-weight:700; color:var(--color-text-secondary);">
+        スマホ1台で、きょうだい・ご家族（最大5人）のスタンプ帳を切り替えて使えます。
+      </p>
+      <div id="playersEditList" style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;"></div>
+      <button type="button" id="btnModalAddPlayer" class="dads-btn dads-btn-outline" style="margin-bottom:10px;">
+        <span>＋ あたらしい参加者を追加する</span>
+      </button>
+      <button type="button" id="btnSavePlayersDone" class="dads-btn dads-btn-primary">
+        <span>とじる</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Visitor Settings Bottom Sheet -->
+  <div id="settingsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="modal-head">
+        <h2 id="settingsModalTitle" class="modal-title">表示・音のせってい</h2>
+        <button type="button" id="btnCloseSettingsModal" class="close-btn">
+          <span aria-hidden="true">✕</span>
+          <span>とじる</span>
+        </button>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:14px;">
+        <button type="button" id="btnToggleMotion" class="dads-btn dads-btn-outline" style="justify-content:space-between;">
+          <span>キャラクターの動き</span>
+          <span id="labelMotionState" class="tabular-nums">ON</span>
+        </button>
+        <button type="button" id="btnToggleSound" class="dads-btn dads-btn-outline" style="justify-content:space-between;">
+          <span>スタンプ獲得時の効果音</span>
+          <span id="labelSoundState" class="tabular-nums">OFF</span>
+        </button>
+      </div>
+
+      <div style="background:var(--color-bg-washi); border:1.5px solid var(--color-border-subtle); border-radius:8px; padding:12px; font-size:0.82rem;">
+        <div style="font-weight:900; color:var(--color-brand-primary); margin-bottom:4px;">スタンプの保存について</div>
+        <div style="color:var(--color-text-secondary); font-weight:700;">
+          集めたスタンプはこのスマホに自動で保存されます。ページを開き直したり、電波が弱い場所でもスタンプは消えません。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: Staff PIN Gate -->
+  <div id="staffAuthModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="staffAuthTitle">
+    <div class="modal-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="modal-head">
+        <h2 id="staffAuthTitle" class="modal-title">スタッフ認証</h2>
+        <button type="button" id="btnCloseStaffAuth" class="close-btn">
+          <span aria-hidden="true">✕</span>
+          <span>とじる</span>
+        </button>
+      </div>
+      <p style="margin:0 0 8px; font-size:0.85rem; font-weight:700;">
+        実行委員会スタッフ用のパスコードを入力してください。
+      </p>
+      <form id="staffAuthForm" class="dads-input-row">
+        <input type="password" id="staffPasswordInput" class="dads-input" placeholder="パスコード" autocomplete="off" aria-label="スタッフ用パスコード">
+        <button type="submit" class="dads-btn dads-btn-primary" style="width:auto; min-width:92px;">
+          <span>開く</span>
+        </button>
+      </form>
+      <p id="staffAuthError" style="margin:6px 0 0; font-size:0.8rem; font-weight:700; color:var(--color-accent-vermilion); min-height:1.2em;"></p>
+    </div>
+  </div>
+
+  <!-- MODAL 6: Protected Staff Menu -->
+  <div id="staffModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="staffModalTitle">
+    <div class="modal-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="modal-head">
+        <h2 id="staffModalTitle" class="modal-title">スタッフ用メニュー</h2>
+        <button type="button" id="btnCloseStaffModal" class="close-btn">
+          <span aria-hidden="true">✕</span>
+          <span>とじる</span>
+        </button>
+      </div>
+
+      <div class="staff-only-controls" style="margin-bottom:16px; border-bottom:2px solid var(--color-border-strong); padding-bottom:14px;">
+        <label for="selectPrizeStatus" style="display:block; font-weight:900; font-size:0.84rem; margin-bottom:6px; color:var(--color-brand-primary);">
+          景品の在庫ステータス表示：
+        </label>
+        <select id="selectPrizeStatus" class="dads-input" style="width:100%; font-size:0.88rem; margin-bottom:12px;">
+          <option value="first10">先着10名さま（お菓子詰め合わせ）受付中</option>
+          <option value="few_left">先着10名さま 残りわずか</option>
+          <option value="umaibo">11名さま以降（うまい棒2本）配布中</option>
+          <option value="ended">本日の景品配布終了（記念スタンプ帳）</option>
+        </select>
+
+        <div style="font-weight:900; font-size:0.84rem; color:var(--color-brand-primary); margin-bottom:6px;">
+          選択中の参加者の押印チェック：
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:10px;">
+          <button type="button" class="dads-btn dads-btn-outline" data-staff-spot="ennichi" style="min-height:42px; font-size:0.82rem;">① 縁日</button>
+          <button type="button" class="dads-btn dads-btn-outline" data-staff-spot="shinsa" style="min-height:42px; font-size:0.82rem;">② 審査員席</button>
+          <button type="button" class="dads-btn dads-btn-outline" data-staff-spot="booth" style="min-height:42px; font-size:0.82rem;">③ よさこいブース</button>
+          <button type="button" class="dads-btn dads-btn-outline" data-staff-spot="kitchen" style="min-height:42px; font-size:0.82rem;">④ キッチンカー</button>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px;">
+          <button type="button" id="btnStaffCompleteAll" class="dads-btn dads-btn-primary" style="min-height:42px; font-size:0.82rem;">4つ一括押印</button>
+          <button type="button" id="btnStaffResetCurrent" class="dads-btn dads-btn-outline" style="min-height:42px; font-size:0.82rem;">帳面をリセット</button>
+        </div>
+      </div>
+
+      <div>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+          <strong style="font-size:0.9rem; color:var(--color-brand-primary);">現地設置用 QRポスター（4スポット）</strong>
+          <button type="button" id="btnPrintPosters" class="dads-btn dads-btn-outline staff-only-controls" style="width:auto; min-height:40px; padding:6px 12px; font-size:0.8rem;">
+            A4印刷
+          </button>
+        </div>
+        <div id="qrPosterGrid" class="qr-poster-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

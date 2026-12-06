@@ -1,0 +1,70 @@
+/* ==========================================================================
+   第15回 堺よさこいかえる祭り ローカルデザインシステム (DADS v2.18 準拠)
+   - コントラスト比: 通常文字 4.5:1 以上 / UI境界 3:1 以上
+   - フォーカスリング: DADS基準の黒＋黄二重リング（変更禁止）
+   - タップターゲット: 最小 44x44px
+   ========================================================================== */
+
+:root {
+  /* Brand & Matsuri Palette */
+  --color-brand-primary: #2D4B22;         /* 着物濃緑 (vs #FFF: 9.6:1) */
+  --color-brand-primary-hover: #1F3617;
+  --color-brand-primary-active: #14240E;
+  --color-brand-subtle: #EDF3E4;          /* 若草ティント */
+  --color-brand-lime: #BCCD5D;            /* かえる若草アクセント */
+
+  --color-accent-vermilion: #C9171E;      /* 朱赤 (vs #FFF: 5.7:1) */
+  --color-accent-vermilion-hover: #A31016;
+  --color-accent-vermilion-subtle: #FDF1F1;
+
+  --color-accent-gold: #8A5A00;           /* 鳴子・山吹テキスト (vs #FFF: 5.4:1) */
+  --color-accent-gold-bright: #FFF102;    /* かえる目玉山吹 (vs #1A1A1C: 16.2:1) */
+  --color-accent-gold-bg: #FFF9E0;
+  --color-accent-obi: #8C331E;            /* 帯の樺茶 */
+
+  /* Neutral & Surface */
+  --color-bg-outer: #E5E1D6;
+  --color-bg-washi: #F7F5EE;              /* 生成り和紙ベース */
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #EFECE2;
+
+  --color-text-primary: #1A1A1C;          /* 16.4:1 */
+  --color-text-secondary: #4B4E47;        /* 8.1:1 */
+  --color-border-strong: #2D4B22;         /* 9.0:1 */
+  --color-border-ui: #62665E;             /* 5.6:1 */
+  --color-border-subtle: #D2CFC3;
+
+  /* Semantic */
+  --color-status-success: #166534;
+  --color-status-warning-bg: #FFF9DB;
+  --color-status-warning-border: #8A6100;
+  --color-status-error: #C9171E;
+
+  /* DADS Mandatory Dual Focus Ring */
+  --focus-ring-inner: #000000;
+  --focus-ring-outer: #FFD43D;
+
+  /* Spacing Scale (4px / 8px Grid) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* Radius Scale (Clean, disciplined geometry) */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-full: 9999px;
+
+  /* Typography */
+  --font-body: 'BIZ UDPGothic', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-heading: 'Zen Kaku Gothic New', 'BIZ UDPGothic', sans-serif;
+  --font-mono: 'Noto Sans Mono', ui-monospace, monospace;
+
+  /* Layout */
+  --shell-max-width: 460px;
+  --bottom-dock-height: 124px;
+}

@@ -1040,7 +1040,12 @@ const scanner = createScannerController({
   canvasEl: document.getElementById('qrLiveCanvas') as HTMLCanvasElement,
   statusEl: document.getElementById('cameraStatusOverlay')!,
   feedbackEl: document.getElementById('scannerFeedbackMsg')!,
+  lockOverlayEl: document.getElementById('scannerLockOverlay'),
+  lockLabelEl: document.getElementById('scannerLockLabel'),
   onLockOnStart: () => {
+    triggerHaptic(HAPTIC_PATTERNS.pressTick, isHapticAllowed());
+  },
+  onLockOnVerified: () => {
     playLockOnSound(state.soundEnabled);
     triggerHaptic(HAPTIC_PATTERNS.lockOn, isHapticAllowed());
   },

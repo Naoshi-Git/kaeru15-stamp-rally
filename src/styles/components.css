@@ -2,12 +2,12 @@
    Components CSS — Design-Token Driven, Zero Inline Styles, Zero !important
    ========================================================================== */
 
-/* --- Slim Header --- */
+/* --- Slim Header (Safe-Area Aware for iOS Dynamic Island / Standalone PWA) --- */
 .site-header {
   background-color: var(--color-brand-primary);
   color: var(--color-text-on-dark);
-  padding: var(--space-3) var(--space-4) var(--space-3);
-  border-bottom: 3px solid var(--color-brand-lime);
+  padding: calc(env(safe-area-inset-top, 0px) + var(--space-3)) var(--space-4) var(--space-3);
+  border-bottom: 2px solid var(--color-brand-lime);
 }
 
 .header-bar {
@@ -1949,4 +1949,16 @@
     break-inside: avoid;
     page-break-inside: avoid;
   }
+}
+
+/* --- Settings Sheet Structured Stack (Zero Overlap) --- */
+.settings-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-bottom: var(--space-2);
+}
+
+.settings-sheet-body .settings-info-box {
+  margin-top: 0;
 }

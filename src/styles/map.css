@@ -22,9 +22,6 @@
   box-sizing: border-box;
 }
 
-.vmap-hidden {
-  display: none;
-}
 
 /* ---------- モード切替（実地図 / 路線図） ---------- */
 .vmap-mode-switch {
@@ -622,29 +619,29 @@
   background-color: #0369A1;
 }
 
-.vmap-route-step-pill {
+.vmap-route-step-chip {
   display: inline-block;
-  padding: 4px 10px;
-  border-radius: var(--radius-full);
+  padding: 6px 12px;
+  border-radius: 10px;
   font-size: 0.86rem;
   font-weight: 800;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
-.vmap-route-step-pill--walk {
+.vmap-route-step-chip--walk {
   background-color: var(--color-accent-vermilion-subtle);
   color: var(--color-accent-vermilion);
   border: 1px solid var(--color-accent-vermilion);
 }
 
-.vmap-route-step-pill--nankai {
+.vmap-route-step-chip--nankai {
   background-color: var(--color-brand-subtle);
   color: var(--color-brand-primary);
   border: 1px solid var(--color-brand-primary);
 }
 
-.vmap-route-step-pill--jr {
+.vmap-route-step-chip--jr {
   background-color: #E0F2FE;
   color: #075985;
   border: 1px solid #0369A1;
@@ -1098,4 +1095,33 @@
     font-size: 0.74rem;
     padding: 3px 8px 3px 4px;
   }
+}
+
+.vmap-route-step-chip--multiline {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  line-height: 1.35;
+}
+
+.vmap-route-step-main {
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+
+.vmap-route-step-sub {
+  font-size: 0.76rem;
+  font-weight: 700;
+  opacity: 0.88;
+}
+
+/* Always wins over flex/grid display classes within map containers (zero !important) */
+.vmap-root .vmap-hidden,
+.vmap-access-root .vmap-hidden,
+.vmap-root [hidden],
+.vmap-access-root [hidden] {
+  display: none;
 }

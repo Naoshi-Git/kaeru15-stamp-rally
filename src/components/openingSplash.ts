@@ -1,7 +1,7 @@
 const OPENING_SEEN_KEY = 'kaeru15_opening_seen';
-const AUTO_LEAVE_DELAY_MS = 1880;
-const REDUCED_LEAVE_DELAY_MS = 1500;
-const LEAVE_TRANSITION_MS = 420;
+const AUTO_LEAVE_DELAY_MS = 1750;
+const REDUCED_LEAVE_DELAY_MS = 1200;
+const LEAVE_TRANSITION_MS = 360;
 
 export interface OpeningSplashOptions {
   animateAllowed: boolean;
@@ -68,34 +68,29 @@ export function playOpeningSplash(options: OpeningSplashOptions): Promise<void> 
     overlay.setAttribute('aria-label', '第15回 堺よさこいかえる祭り オープニング');
     overlay.tabIndex = -1;
 
-    // Decorative subtle Japanese festival light particles
-    const particlesHtml = Array.from({ length: 12 }, (_, idx) => {
-      return `<span class="opening-splash__particle opening-splash__particle--${idx + 1}" aria-hidden="true"></span>`;
-    }).join('');
-
+    // Minimal, confident major-app style splash (solid brand green, crisp mascot & typography, quiet footer credit)
     overlay.innerHTML = `
-      <div class="opening-splash__bg-glow" aria-hidden="true"></div>
-      <div class="opening-splash__particles" aria-hidden="true">${particlesHtml}</div>
       <div class="opening-splash__inner">
         <div class="opening-splash__mascot-wrap">
           <img
             class="opening-splash__mascot"
             src="${mascotSrc}"
             alt="鳴子を持って踊る公式マスコット かえるくん"
-            width="180"
-            height="180"
+            width="156"
+            height="156"
             decoding="async"
           />
         </div>
-        <div class="opening-splash__pill">第15回 2027.2.28</div>
         <h1 class="opening-splash__title">堺よさこいかえる祭り</h1>
-        <p class="opening-splash__subtitle">デジタルスタンプラリー</p>
+        <p class="opening-splash__subtitle">第15回 デジタルスタンプラリー</p>
       </div>
-      <div class="opening-splash__skip" aria-hidden="true">タップで スキップ</div>
+      <div class="opening-splash__footer" aria-hidden="true">
+        <span class="opening-splash__from">from</span>
+        <span class="opening-splash__org">祭りFES実行委員会</span>
+      </div>
     `;
 
     document.body.appendChild(overlay);
-    // Focus for keyboard Escape support
     try {
       overlay.focus({ preventScroll: true });
     } catch {
@@ -136,18 +131,14 @@ export function playOpeningSplash(options: OpeningSplashOptions): Promise<void> 
         window.clearTimeout(autoTimer);
         autoTimer = null;
       }
-      if (immediate) {
-        overlay.classList.add('is-leaving');
-        removeTimer = window.setTimeout(finalize, Math.min(240, LEAVE_TRANSITION_MS));
-        return;
-      }
       overlay.classList.add('is-leaving');
-      removeTimer = window.setTimeout(finalize, LEAVE_TRANSITION_MS);
+      removeTimer = window.setTimeout(
+        finalize,
+        immediate ? Math.min(220, LEAVE_TRANSITION_MS) : LEAVE_TRANSITION_MS
+      );
     };
 
-    const handleSkip = () => {
-      startLeave(true);
-    };
+    const handleSkip = () => startLeave(true);
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' || event.key === ' ' || event.key === 'Enter') {
@@ -160,8 +151,6 @@ export function playOpeningSplash(options: OpeningSplashOptions): Promise<void> 
     window.addEventListener('keydown', handleKeyDown);
 
     const holdDuration = animateAllowed ? AUTO_LEAVE_DELAY_MS : REDUCED_LEAVE_DELAY_MS;
-    autoTimer = window.setTimeout(() => {
-      startLeave(false);
-    }, holdDuration);
+    autoTimer = window.setTimeout(() => startLeave(false), holdDuration);
   });
 }

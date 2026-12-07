@@ -1,5 +1,5 @@
 import type { SpotConfig } from '../config/eventData';
-import { escapeHtml, playPressTickSound, triggerHaptic } from './celebration';
+import { escapeHtml, HAPTIC_PATTERNS, playPressTickSound, triggerHaptic } from './celebration';
 import { createStampVisualElement } from './stampVisual';
 
 export interface StampPressOpenOptions {
@@ -316,7 +316,7 @@ export function createStampPressController(container: HTMLElement): StampPressCo
 
     statusEl.textContent = `ポンッ！「${opts.spot.shortName}」スタンプ ゲット！`;
     playPressTickSound(1, opts.soundEnabled);
-    triggerHaptic([35, 28, 70], opts.hapticEnabled);
+    triggerHaptic(HAPTIC_PATTERNS.stampImpact, opts.hapticEnabled);
 
     const delay = opts.animateAllowed ? COMMIT_DISPLAY_MS : 260;
     commitTimer = window.setTimeout(() => {

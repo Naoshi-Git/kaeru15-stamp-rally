@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#2D4B22">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -16,7 +16,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" href="./icons/icon-192.png">
-  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Noto+Sans+Mono:wght@600;700&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap" rel="stylesheet">
@@ -37,8 +37,6 @@
   ></video>
 
   <div class="app-shell">
-    <div class="matsuri-bunting" aria-hidden="true"></div>
-
     <!-- Slim Header -->
     <header class="site-header">
       <div class="header-bar">
@@ -69,6 +67,7 @@
         </button>
       </div>
     </header>
+    <div class="matsuri-bunting" aria-hidden="true"></div>
 
     <main class="main-view">
       <!-- TAB 1: スタンプちょう -->
@@ -288,13 +287,6 @@
         <input type="file" id="qrFileInput" class="sr-only" accept="image/*" capture="environment">
       </div>
 
-      <div id="scannerNfcWrap" class="scanner-nfc-wrap" hidden>
-        <button type="button" id="btnScannerNfc" class="dads-btn dads-btn-outline dads-btn--compact scanner-nfc-btn">
-          <span>NFCタグに タッチして よみとる</span>
-        </button>
-        <p id="scannerNfcStatus" class="scanner-nfc-status" aria-live="polite"></p>
-      </div>
-
       <div class="scanner-code-section">
         <label for="passcodeInput" class="scanner-code-label">
           カメラが使えないときは ポスターの「4けたの すうじ」を いれてね：
@@ -361,31 +353,33 @@
         </button>
       </div>
 
-      <div class="modal-stack modal-stack--lg">
-        <button type="button" id="btnToggleMotion" class="dads-btn dads-btn-outline dads-btn--between">
-          <span>かえるの うごき</span>
-          <span id="labelMotionState" class="tabular-nums">ON</span>
-        </button>
-        <button type="button" id="btnToggleSound" class="dads-btn dads-btn-outline dads-btn--between">
-          <span>スタンプの おと</span>
-          <span id="labelSoundState" class="tabular-nums">OFF</span>
-        </button>
-        <button type="button" id="btnToggleHaptic" class="dads-btn dads-btn-outline dads-btn--between">
-          <span>バイブ（しんどう）</span>
-          <span id="labelHapticState" class="tabular-nums">ON</span>
-        </button>
-        <button type="button" id="btnReplayOpening" class="dads-btn dads-btn-outline dads-btn--between">
-          <span>オープニングを もういちど みる</span>
-          <span aria-hidden="true">▶</span>
-        </button>
-      </div>
+      <div class="settings-sheet-body">
+        <div class="modal-stack modal-stack--lg">
+          <button type="button" id="btnToggleMotion" class="dads-btn dads-btn-outline dads-btn--between">
+            <span>かえるの うごき</span>
+            <span id="labelMotionState" class="tabular-nums">ON</span>
+          </button>
+          <button type="button" id="btnToggleSound" class="dads-btn dads-btn-outline dads-btn--between">
+            <span>スタンプの おと</span>
+            <span id="labelSoundState" class="tabular-nums">OFF</span>
+          </button>
+          <button type="button" id="btnToggleHaptic" class="dads-btn dads-btn-outline dads-btn--between">
+            <span>バイブ（しんどう）</span>
+            <span id="labelHapticState" class="tabular-nums">ON</span>
+          </button>
+          <button type="button" id="btnReplayOpening" class="dads-btn dads-btn-outline dads-btn--between">
+            <span>オープニングを もういちど みる</span>
+            <span aria-hidden="true">▶</span>
+          </button>
+        </div>
 
-      <div id="pwaSettingsHost" class="pwa-settings-host"></div>
+        <div id="pwaSettingsHost" class="pwa-settings-host"></div>
 
-      <div class="settings-info-box">
-        <div class="settings-info-title">スタンプの ほぞん</div>
-        <div class="settings-info-body">
-          あつめた スタンプは このスマホに じどうで ほぞんされるよ。ページを とじても、でんぱが よわい ばしょでも きえないから あんしんしてね！
+        <div class="settings-info-box">
+          <div class="settings-info-title">スタンプの ほぞん</div>
+          <div class="settings-info-body">
+            あつめた スタンプは このスマホに じどうで ほぞんされるよ。ページを とじても、でんぱが よわい ばしょでも きえないから あんしんしてね！
+          </div>
         </div>
       </div>
     </div>

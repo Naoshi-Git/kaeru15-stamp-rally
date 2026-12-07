@@ -10,6 +10,7 @@ import {
   canAnimate,
   escapeHtml,
   formatTimeHM,
+  HAPTIC_PATTERNS,
   launchRichConfetti,
   playLockOnSound,
   playStampCardAnimation,
@@ -652,7 +653,7 @@ function renderVoucher(): void {
       const rec = redeemCurrentPlayer(state);
       if (rec) {
         playStampSound(true, state.soundEnabled);
-        triggerHaptic([35, 50, 60], isHapticAllowed());
+        triggerHaptic(HAPTIC_PATTERNS.redeem, isHapticAllowed());
         launchRichConfetti('complete', isMotionAllowed());
         renderNavigationAndCta();
         renderHeroProgress();
@@ -720,7 +721,7 @@ function awardStamp(spotId: SpotId, via: StampRecord['via']): void {
     renderAllViews(spot.id);
     triggerMascotHop();
     playStampSound(isComplete, state.soundEnabled);
-    triggerHaptic(isComplete ? [40, 50, 70] : 35, isHapticAllowed());
+    triggerHaptic(isComplete ? HAPTIC_PATTERNS.complete : HAPTIC_PATTERNS.stampImpact, isHapticAllowed());
     launchRichConfetti(isComplete ? 'complete' : 'stamp', animateAllowed);
 
     if (isComplete) {
@@ -999,7 +1000,7 @@ function showScannerMismatch(
   const box = document.getElementById('scannerMismatchBox');
   if (!box) return;
 
-  triggerHaptic([30, 40, 30], isHapticAllowed());
+  triggerHaptic(HAPTIC_PATTERNS.mismatch, isHapticAllowed());
   box.hidden = false;
   box.innerHTML = `
     <div class="scanner-mismatch-card__badge">スポットが ちがうよ〜！</div>
@@ -1039,10 +1040,9 @@ const scanner = createScannerController({
   canvasEl: document.getElementById('qrLiveCanvas') as HTMLCanvasElement,
   statusEl: document.getElementById('cameraStatusOverlay')!,
   feedbackEl: document.getElementById('scannerFeedbackMsg')!,
-  nfcStatusEl: document.getElementById('scannerNfcStatus'),
   onLockOnStart: () => {
     playLockOnSound(state.soundEnabled);
-    triggerHaptic(22, isHapticAllowed());
+    triggerHaptic(HAPTIC_PATTERNS.lockOn, isHapticAllowed());
   },
   onMismatch: (detected, expected, via) => {
     showScannerMismatch(detected, expected, via);
@@ -1068,15 +1068,6 @@ function openScannerModal(focusCodeInput = false, expectedSpotId: SpotId | null 
       targetBanner.hidden = true;
       targetBanner.textContent = '';
     }
-  }
-
-  const nfcWrap = document.getElementById('scannerNfcWrap');
-  const nfcStatus = document.getElementById('scannerNfcStatus');
-  if (nfcWrap) {
-    nfcWrap.hidden = !scanner.isNfcSupported();
-  }
-  if (nfcStatus) {
-    nfcStatus.textContent = '';
   }
 
   const passInp = document.getElementById('passcodeInput') as HTMLInputElement | null;
@@ -1120,7 +1111,7 @@ async function openStaffConsoleModal(): Promise<void> {
       closeModal('staffModal');
       state.activeTab = 'rally';
       playStampSound(true, state.soundEnabled);
-      triggerHaptic([40, 50, 70], isHapticAllowed());
+      triggerHaptic(HAPTIC_PATTERNS.complete, isHapticAllowed());
       launchRichConfetti('complete', isMotionAllowed());
       renderAllViews(lastSpotId);
       triggerCompleteCardShimmer(document.getElementById('stampGrid'), isMotionAllowed());
@@ -1181,16 +1172,12 @@ function bindEvents(): void {
     state.hapticEnabled = !state.hapticEnabled;
     persistState(state);
     renderHeader();
-    if (state.hapticEnabled) triggerHaptic(25, true);
+    if (state.hapticEnabled) triggerHaptic(HAPTIC_PATTERNS.tap, true);
   });
 
   document.getElementById('btnReplayOpening')?.addEventListener('click', () => {
     closeModal('settingsModal', false);
     void playOpeningSplash({ animateAllowed: isMotionAllowed(), force: true });
-  });
-
-  document.getElementById('btnScannerNfc')?.addEventListener('click', () => {
-    void scanner.startNfcScan();
   });
 
   document.getElementById('btnOpenPlayers')?.addEventListener('click', () => {
@@ -1218,7 +1205,7 @@ function bindEvents(): void {
 
   document.getElementById('btnMascotCheer')?.addEventListener('click', () => {
     triggerMascotHop();
-    triggerHaptic(18, isHapticAllowed());
+    triggerHaptic(HAPTIC_PATTERNS.tap, isHapticAllowed());
     const sp = document.getElementById('mascotSpeechText');
     if (sp) {
       sp.innerHTML = CHEER_MESSAGES[state.cheerIdx % CHEER_MESSAGES.length];

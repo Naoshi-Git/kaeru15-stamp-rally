@@ -28,6 +28,7 @@ export function createScannerController(options: {
   feedbackEl: HTMLElement;
   onDetected: (spot: SpotConfig, via: 'qr') => void;
   lockOverlayEl?: HTMLElement | null;
+  lockPillEl?: HTMLElement | null;
   lockLabelEl?: HTMLElement | null;
   onMismatch?: (detected: SpotConfig, expected: SpotConfig, via: 'qr') => void;
   onLockOnStart?: (spot: SpotConfig) => void;
@@ -94,7 +95,7 @@ export function createScannerController(options: {
     ctx.lineJoin = 'round';
     ctx.stroke();
 
-    ctx.strokeStyle = '#22C55E';
+    ctx.strokeStyle = '#2D4B22';
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
@@ -140,6 +141,10 @@ export function createScannerController(options: {
     if (options.lockOverlayEl) {
       options.lockOverlayEl.hidden = true;
     }
+    if (options.lockPillEl) {
+      options.lockPillEl.hidden = true;
+      options.lockPillEl.textContent = '';
+    }
   };
 
   const stop = () => {
@@ -177,6 +182,10 @@ export function createScannerController(options: {
     if (options.lockOverlayEl) {
       options.lockOverlayEl.hidden = false;
     }
+    if (options.lockPillEl) {
+      options.lockPillEl.hidden = true;
+      options.lockPillEl.textContent = '';
+    }
     if (options.lockLabelEl) {
       options.lockLabelEl.textContent = 'QRコードを よみこみ中…';
     }
@@ -197,10 +206,14 @@ export function createScannerController(options: {
     };
 
     if (reducedMotion) {
+      if (options.lockPillEl) {
+        options.lockPillEl.hidden = false;
+        options.lockPillEl.textContent = isMismatch ? 'ちがうスポット' : `SPOT ${matched.num}`;
+      }
       if (options.lockLabelEl) {
         options.lockLabelEl.textContent = isMismatch
-          ? 'べつの スポットを はっけん！'
-          : `SPOT ${matched.num}「${matched.shortName}」はっけん！`;
+          ? `「${matched.shortName}」を はっけん！`
+          : `${matched.shortName} を はっけん！`;
       }
       options.stageEl.classList.remove('is-qr-analyzing');
       options.stageEl.classList.add('is-qr-verified');
@@ -213,12 +226,17 @@ export function createScannerController(options: {
       analyzeTimer = null;
       options.stageEl.classList.remove('is-qr-analyzing');
       options.stageEl.classList.add('is-qr-verified');
-      const verifiedText = isMismatch
-        ? 'べつの スポットを はっけん！'
-        : `SPOT ${matched.num}「${matched.shortName}」はっけん！`;
-      options.statusEl.textContent = verifiedText;
+      const pillText = isMismatch ? 'ちがうスポット' : `SPOT ${matched.num}`;
+      const labelText = isMismatch
+        ? `「${matched.shortName}」を はっけん！`
+        : `${matched.shortName} を はっけん！`;
+      options.statusEl.textContent = labelText;
+      if (options.lockPillEl) {
+        options.lockPillEl.hidden = false;
+        options.lockPillEl.textContent = pillText;
+      }
       if (options.lockLabelEl) {
-        options.lockLabelEl.textContent = verifiedText;
+        options.lockLabelEl.textContent = labelText;
       }
       options.onLockOnVerified?.(matched);
 

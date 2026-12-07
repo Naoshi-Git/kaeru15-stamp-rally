@@ -125,7 +125,7 @@ export function createStampPressController(container: HTMLElement): StampPressCo
             <span class="stamp-press-ripple" aria-hidden="true"></span>
             <span class="stamp-press-target__prompt">
               <span class="stamp-press-target__spot" id="stampPressTargetSpot"></span>
-              <span class="stamp-press-target__hint" id="stampPressTargetHint">ここにおす！（ながおしOK）</span>
+              <span class="stamp-press-target__hint" id="stampPressTargetHint">ここにおす！<br>（ながおしOK）</span>
             </span>
             <span class="stamp-press-result" id="stampPressResult"></span>
           </button>
@@ -219,7 +219,7 @@ export function createStampPressController(container: HTMLElement): StampPressCo
     if (reachedIdx > lastMilestoneIdx) {
       lastMilestoneIdx = reachedIdx;
       playPressTickSound(clamped, currentOpts.soundEnabled);
-      triggerHaptic(14 + reachedIdx * 6, currentOpts.hapticEnabled);
+      triggerHaptic(reachedIdx >= 1 ? HAPTIC_PATTERNS.pressHalf : HAPTIC_PATTERNS.pressTick, currentOpts.hapticEnabled);
     }
 
     if (clamped >= 0.7) {
@@ -528,8 +528,8 @@ export function createStampPressController(container: HTMLElement): StampPressCo
       : '下のボタンを タップして スタンプを おそう！';
 
     targetSpotEl.textContent = options.spot.shortName;
-    targetHintEl.textContent = options.animateAllowed
-      ? 'ここにおす！（ながおしOK）'
+    targetHintEl.innerHTML = options.animateAllowed
+      ? 'ここにおす！<br>（ながおしOK）'
       : 'ここをタップして おす！';
     holdTextEl.textContent = options.animateAllowed
       ? 'ぎゅーっと ながおしで おす'

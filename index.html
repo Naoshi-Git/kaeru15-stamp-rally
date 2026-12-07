@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#2D4B22">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="かえる祭りラリー">
@@ -17,6 +18,24 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <link rel="preload" as="image" href="./assets/mascot-dance.gif">
+  <style>
+    html, body { background-color: #2D4B22; margin: 0; }
+    html.is-boot-splash .app-shell { visibility: hidden; }
+  </style>
+  <script>
+    (function () {
+      try {
+        var q = (location.search || "") + "&" + (location.hash || "");
+        var hasSpot = /[?&#]spot=/.test(q);
+        var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var seen = sessionStorage.getItem("kaeru15_opening_seen") === "1";
+        if (!hasSpot && !reduced && !seen) {
+          document.documentElement.classList.add("is-boot-splash");
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Noto+Sans+Mono:wght@600;700&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap" rel="stylesheet">
@@ -124,7 +143,7 @@
       <section id="panel-map" class="view-panel" role="tabpanel" aria-labelledby="nav-map">
         <div class="dads-card">
           <h2 class="section-h2 has-ruby">
-            スタンプ＆<ruby>会<rt>かい</rt></ruby><ruby>場<rt>じょう</rt></ruby>マップ
+            スタンプ＆<ruby>会場<rt>かいじょう</rt></ruby>マップ
           </h2>
           <div class="map-switch-bar" role="group" aria-label="マップの きりかえ">
             <button type="button" id="btnShowParkMap" class="map-switch-btn is-selected">
@@ -279,15 +298,18 @@
           カメラを じゅんびしてるよ…
         </div>
         <div id="scannerLockOverlay" class="scanner-lock-overlay" hidden aria-live="polite">
-          <div class="scanner-lock-badge">
-            <div class="scanner-lock-spinner" aria-hidden="true"></div>
-            <svg class="scanner-lock-check" viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
-          </div>
-          <p id="scannerLockLabel" class="scanner-lock-label">QRコードを よみこみ中…</p>
-          <div class="scanner-lock-bar" aria-hidden="true">
-            <div class="scanner-lock-bar__fill"></div>
+          <div class="scanner-lock-card">
+            <div class="scanner-lock-emblem">
+              <div class="scanner-lock-spinner" aria-hidden="true"></div>
+              <svg class="scanner-lock-check" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            </div>
+            <span id="scannerLockPill" class="scanner-lock-pill" hidden></span>
+            <p id="scannerLockLabel" class="scanner-lock-label">QRコードを よみこみ中…</p>
+            <div class="scanner-lock-bar" aria-hidden="true">
+              <div class="scanner-lock-bar__fill"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -367,17 +389,17 @@
 
       <div class="settings-sheet-body">
         <div class="modal-stack modal-stack--lg">
-          <button type="button" id="btnToggleMotion" class="dads-btn dads-btn-outline dads-btn--between">
+          <button type="button" id="btnToggleMotion" class="dads-btn dads-btn-outline dads-btn--between settings-toggle-btn" aria-pressed="true">
             <span>かえるの うごき</span>
-            <span id="labelMotionState" class="tabular-nums">ON</span>
+            <span id="labelMotionState" class="settings-state-pill tabular-nums">ON</span>
           </button>
-          <button type="button" id="btnToggleSound" class="dads-btn dads-btn-outline dads-btn--between">
+          <button type="button" id="btnToggleSound" class="dads-btn dads-btn-outline dads-btn--between settings-toggle-btn" aria-pressed="false">
             <span>スタンプの おと</span>
-            <span id="labelSoundState" class="tabular-nums">OFF</span>
+            <span id="labelSoundState" class="settings-state-pill tabular-nums">OFF</span>
           </button>
-          <button type="button" id="btnToggleHaptic" class="dads-btn dads-btn-outline dads-btn--between">
+          <button type="button" id="btnToggleHaptic" class="dads-btn dads-btn-outline dads-btn--between settings-toggle-btn" aria-pressed="true">
             <span>バイブ（しんどう）</span>
-            <span id="labelHapticState" class="tabular-nums">ON</span>
+            <span id="labelHapticState" class="settings-state-pill tabular-nums">ON</span>
           </button>
           <button type="button" id="btnReplayOpening" class="dads-btn dads-btn-outline dads-btn--between">
             <span>オープニングを もういちど みる</span>

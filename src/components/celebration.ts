@@ -38,6 +38,18 @@ export const HAPTIC_PATTERNS = {
   redeem: [60, 35, 90, 40, 160] as number[]
 } as const;
 
+export function isHapticSupported(): boolean {
+  return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+}
+
+export function unlockAudioContext(): void {
+  try {
+    getAudioContext();
+  } catch {
+    // Ignore audio context restriction
+  }
+}
+
 export function triggerHaptic(pattern: number | number[], enabled: boolean): void {
   if (!enabled || typeof navigator === 'undefined') return;
   try {
@@ -296,6 +308,19 @@ function drawPiece(ctx: CanvasRenderingContext2D, p: ConfettiPiece): void {
     ctx.fillRect(-p.size * 0.65, -p.size * 0.25, p.size * 1.3, p.size * 0.5);
   }
   ctx.restore();
+}
+
+export function stopConfetti(): void {
+  if (confettiRaf !== null) {
+    cancelAnimationFrame(confettiRaf);
+    confettiRaf = null;
+  }
+  if (typeof document === 'undefined') return;
+  const canvas = document.getElementById('confettiCanvas') as HTMLCanvasElement | null;
+  const ctx = canvas?.getContext('2d');
+  if (canvas && ctx) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
 }
 
 export function launchRichConfetti(mode: 'stamp' | 'complete', animateAllowed: boolean): void {

@@ -1,0 +1,550 @@
+/* ==========================================================================
+   Opening Splash & PWA Install Guidance Styles
+   - Zero !important
+   - Uses tokens.css variables
+   - Respects body.reduce-motion & prefers-reduced-motion: reduce
+   ========================================================================== */
+
+/* --- Keyframes --- */
+@keyframes openingMascotPop {
+  0% {
+    opacity: 0;
+    transform: translateY(28px) scale(0.68);
+  }
+  58% {
+    opacity: 1;
+    transform: translateY(-8px) scale(1.06);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(3px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes openingSlideUpFade {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes openingParticleFloat {
+  0%, 100% {
+    transform: translateY(0) scale(0.85);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translateY(-16px) scale(1.15);
+    opacity: 0.78;
+  }
+}
+
+@keyframes openingGlowPulse {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.08);
+    opacity: 1;
+  }
+}
+
+/* --- Fullscreen Brand Opening Splash --- */
+.opening-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6) var(--space-5);
+  background:
+    radial-gradient(circle at 50% 38%, rgba(188, 205, 93, 0.32) 0%, rgba(255, 241, 2, 0.1) 34%, rgba(45, 75, 34, 0) 68%),
+    linear-gradient(170deg, #355828 0%, var(--color-brand-primary) 54%, var(--color-brand-primary-active) 100%);
+  color: var(--color-text-on-dark);
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  opacity: 1;
+  transform: translateY(0);
+  transition: transform 0.42s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.36s ease;
+}
+
+.opening-splash.is-leaving {
+  opacity: 0;
+  transform: translateY(-100%);
+  pointer-events: none;
+}
+
+.opening-splash__bg-glow {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  width: min(86vw, 420px);
+  height: min(86vw, 420px);
+  border-radius: var(--radius-full);
+  background: radial-gradient(
+    circle,
+    rgba(255, 241, 2, 0.22) 0%,
+    rgba(188, 205, 93, 0.16) 42%,
+    rgba(45, 75, 34, 0) 74%
+  );
+  transform: translate(-50%, -50%);
+  animation: openingGlowPulse 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.opening-splash__particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.opening-splash__particle {
+  position: absolute;
+  border-radius: var(--radius-full);
+  background-color: var(--color-accent-gold-bright);
+  box-shadow: 0 0 10px rgba(255, 241, 2, 0.55);
+  animation: openingParticleFloat 2.2s ease-in-out infinite;
+}
+
+.opening-splash__particle--1 { top: 14%; left: 16%; width: 7px; height: 7px; animation-delay: 0s; }
+.opening-splash__particle--2 { top: 20%; left: 82%; width: 9px; height: 9px; background-color: var(--color-brand-lime); animation-delay: 0.3s; }
+.opening-splash__particle--3 { top: 32%; left: 10%; width: 5px; height: 5px; background-color: var(--color-surface); animation-delay: 0.6s; }
+.opening-splash__particle--4 { top: 28%; left: 88%; width: 6px; height: 6px; animation-delay: 0.15s; }
+.opening-splash__particle--5 { top: 58%; left: 12%; width: 8px; height: 8px; background-color: var(--color-brand-lime); animation-delay: 0.45s; }
+.opening-splash__particle--6 { top: 64%; left: 86%; width: 7px; height: 7px; animation-delay: 0.8s; }
+.opening-splash__particle--7 { top: 76%; left: 22%; width: 6px; height: 6px; background-color: var(--color-surface); animation-delay: 0.2s; }
+.opening-splash__particle--8 { top: 78%; left: 74%; width: 8px; height: 8px; background-color: var(--color-brand-lime); animation-delay: 0.55s; }
+.opening-splash__particle--9 { top: 12%; left: 52%; width: 5px; height: 5px; background-color: var(--color-surface); animation-delay: 0.7s; }
+.opening-splash__particle--10 { top: 44%; left: 6%; width: 6px; height: 6px; animation-delay: 0.95s; }
+.opening-splash__particle--11 { top: 46%; left: 92%; width: 5px; height: 5px; background-color: var(--color-surface); animation-delay: 0.35s; }
+.opening-splash__particle--12 { top: 84%; left: 48%; width: 6px; height: 6px; animation-delay: 0.5s; }
+
+.opening-splash__inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 360px;
+  width: 100%;
+}
+
+.opening-splash__mascot-wrap {
+  width: 184px;
+  height: 184px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: var(--space-4);
+  opacity: 0;
+  animation: openingMascotPop 0.62s cubic-bezier(0.22, 1.25, 0.36, 1) 0.08s forwards;
+}
+
+.opening-splash__mascot {
+  width: 180px;
+  height: 180px;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 18px rgba(10, 20, 8, 0.35));
+}
+
+.opening-splash__pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 16px;
+  margin-bottom: var(--space-3);
+  border-radius: var(--radius-full);
+  background: linear-gradient(135deg, var(--color-accent-gold-bright) 0%, #FFD43D 100%);
+  color: var(--color-text-primary);
+  font-family: var(--font-heading);
+  font-size: 0.875rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  box-shadow: 0 4px 14px rgba(10, 20, 8, 0.28);
+  opacity: 0;
+  animation: openingSlideUpFade 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.44s forwards;
+}
+
+.opening-splash__title {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-heading);
+  font-size: clamp(1.55rem, 6.4vw, 1.95rem);
+  font-weight: 900;
+  line-height: 1.28;
+  letter-spacing: 0.04em;
+  color: var(--color-text-on-dark);
+  text-shadow: 0 3px 12px rgba(10, 20, 8, 0.42);
+  opacity: 0;
+  animation: openingSlideUpFade 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.64s forwards;
+}
+
+.opening-splash__subtitle {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--color-brand-lime);
+  text-shadow: 0 2px 8px rgba(10, 20, 8, 0.36);
+  opacity: 0;
+  animation: openingSlideUpFade 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.86s forwards;
+}
+
+.opening-splash__skip {
+  position: absolute;
+  bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  background-color: rgba(20, 36, 14, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: var(--color-brand-ruby-on-dark);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  opacity: 0;
+  animation: openingSlideUpFade 0.35s ease 0.9s forwards;
+}
+
+/* --- PWA Install Card (Settings Panel) --- */
+.pwa-install-card {
+  background-color: var(--color-surface);
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  box-shadow: 0 2px 0 rgba(45, 75, 34, 0.12);
+}
+
+.pwa-install-card--installed {
+  background-color: var(--color-brand-subtle);
+  border-color: var(--color-status-success);
+}
+
+.pwa-install-header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.pwa-install-app-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-subtle);
+  flex-shrink: 0;
+  object-fit: cover;
+  background-color: var(--color-bg-washi);
+}
+
+.pwa-install-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.pwa-install-title {
+  font-family: var(--font-heading);
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--color-brand-primary);
+  line-height: 1.35;
+  margin-bottom: 2px;
+}
+
+.pwa-install-desc {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+  line-height: 1.55;
+}
+
+.pwa-install-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-status-success);
+  color: var(--color-text-on-dark);
+  font-family: var(--font-heading);
+  font-size: 0.9rem;
+  font-weight: 800;
+  align-self: flex-start;
+}
+
+.pwa-check-icon,
+.pwa-action-icon {
+  flex-shrink: 0;
+}
+
+.pwa-install-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-3) var(--space-4);
+  border: 1.5px solid var(--color-brand-primary-active);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-brand-primary);
+  color: var(--color-text-on-dark);
+  font-family: var(--font-heading);
+  font-size: 0.95rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.16s ease, transform 0.12s ease;
+}
+
+.pwa-install-btn:hover {
+  background-color: var(--color-brand-primary-hover);
+}
+
+.pwa-install-btn:active {
+  background-color: var(--color-brand-primary-active);
+  transform: translateY(1px);
+}
+
+.pwa-steps-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.pwa-step-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg-washi);
+  border: 1px solid var(--color-border-subtle);
+  font-size: 0.875rem;
+  color: var(--color-text-primary);
+  line-height: 1.5;
+}
+
+.pwa-step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-brand-primary);
+  color: var(--color-text-on-dark);
+  font-family: var(--font-heading);
+  font-size: 0.8rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pwa-step-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.pwa-inline-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  padding: 2px 6px;
+  margin: 0 2px;
+  border-radius: var(--radius-xs);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-ui);
+  color: var(--color-brand-primary);
+}
+
+.pwa-share-icon {
+  display: block;
+}
+
+.pwa-install-note {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--color-text-secondary);
+  line-height: 1.45;
+}
+
+/* --- Compact Top Banner --- */
+.pwa-top-banner {
+  background-color: var(--color-accent-gold-bg);
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  margin: var(--space-2) var(--space-4) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  box-shadow: 0 2px 0 rgba(45, 75, 34, 0.14);
+}
+
+.pwa-top-banner__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pwa-top-banner__icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-subtle);
+  flex-shrink: 0;
+  background-color: var(--color-surface);
+}
+
+.pwa-top-banner__text {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-heading);
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--color-text-primary);
+  line-height: 1.38;
+}
+
+.pwa-top-banner__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pwa-top-banner__cta {
+  min-height: 36px;
+  padding: 6px 11px;
+  border: 1.5px solid var(--color-brand-primary-active);
+  border-radius: var(--radius-full);
+  background-color: var(--color-brand-primary);
+  color: var(--color-text-on-dark);
+  font-family: var(--font-heading);
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.pwa-top-banner__cta:hover {
+  background-color: var(--color-brand-primary-hover);
+}
+
+.pwa-top-banner__close {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border-ui);
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  font-size: 1.15rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease;
+}
+
+.pwa-top-banner__close:hover {
+  background-color: var(--color-surface-muted);
+}
+
+.pwa-top-banner__guide {
+  padding-top: var(--space-2);
+  border-top: 1px dashed var(--color-border-ui);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* --- Reduced Motion Support (Zero !important) --- */
+body.reduce-motion .opening-splash,
+.opening-splash.is-reduced-motion {
+  transition: opacity 0.2s ease;
+}
+
+body.reduce-motion .opening-splash.is-leaving,
+.opening-splash.is-reduced-motion.is-leaving {
+  transform: translateY(0);
+  opacity: 0;
+}
+
+body.reduce-motion .opening-splash__bg-glow,
+body.reduce-motion .opening-splash__particle,
+.opening-splash.is-reduced-motion .opening-splash__bg-glow,
+.opening-splash.is-reduced-motion .opening-splash__particle {
+  animation: none;
+}
+
+body.reduce-motion .opening-splash__mascot-wrap,
+body.reduce-motion .opening-splash__pill,
+body.reduce-motion .opening-splash__title,
+body.reduce-motion .opening-splash__subtitle,
+body.reduce-motion .opening-splash__skip,
+.opening-splash.is-reduced-motion .opening-splash__mascot-wrap,
+.opening-splash.is-reduced-motion .opening-splash__pill,
+.opening-splash.is-reduced-motion .opening-splash__title,
+.opening-splash.is-reduced-motion .opening-splash__subtitle,
+.opening-splash.is-reduced-motion .opening-splash__skip {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opening-splash {
+    transition: opacity 0.2s ease;
+  }
+
+  .opening-splash.is-leaving {
+    transform: translateY(0);
+    opacity: 0;
+  }
+
+  .opening-splash__bg-glow,
+  .opening-splash__particle {
+    animation: none;
+  }
+
+  .opening-splash__mascot-wrap,
+  .opening-splash__pill,
+  .opening-splash__title,
+  .opening-splash__subtitle,
+  .opening-splash__skip {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+
+  .pwa-install-btn,
+  .pwa-top-banner__cta,
+  .pwa-top-banner__close {
+    transition: none;
+  }
+}

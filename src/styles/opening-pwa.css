@@ -1,34 +1,26 @@
 /* ==========================================================================
-   Opening Splash & PWA Install Guidance Styles
+   Opening Splash (Minimal Major-App Style) & PWA Install Guidance Styles
    - Zero !important
    - Uses tokens.css variables
    - Respects body.reduce-motion & prefers-reduced-motion: reduce
    ========================================================================== */
 
 /* --- Keyframes --- */
-@keyframes openingMascotPop {
+@keyframes openingMascotReveal {
   0% {
     opacity: 0;
-    transform: translateY(28px) scale(0.68);
-  }
-  58% {
-    opacity: 1;
-    transform: translateY(-8px) scale(1.06);
-  }
-  80% {
-    opacity: 1;
-    transform: translateY(3px) scale(0.97);
+    transform: scale(0.86) translateY(10px);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: scale(1) translateY(0);
   }
 }
 
-@keyframes openingSlideUpFade {
+@keyframes openingTextReveal {
   0% {
     opacity: 0;
-    transform: translateY(16px);
+    transform: translateY(10px);
   }
   100% {
     opacity: 1;
@@ -36,29 +28,7 @@
   }
 }
 
-@keyframes openingParticleFloat {
-  0%, 100% {
-    transform: translateY(0) scale(0.85);
-    opacity: 0.25;
-  }
-  50% {
-    transform: translateY(-16px) scale(1.15);
-    opacity: 0.78;
-  }
-}
-
-@keyframes openingGlowPulse {
-  0%, 100% {
-    transform: translate(-50%, -50%) scale(1);
-    opacity: 0.85;
-  }
-  50% {
-    transform: translate(-50%, -50%) scale(1.08);
-    opacity: 1;
-  }
-}
-
-/* --- Fullscreen Brand Opening Splash --- */
+/* --- Fullscreen Minimal Brand Opening Splash --- */
 .opening-splash {
   position: fixed;
   inset: 0;
@@ -67,159 +37,103 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: var(--space-6) var(--space-5);
-  background:
-    radial-gradient(circle at 50% 38%, rgba(188, 205, 93, 0.32) 0%, rgba(255, 241, 2, 0.1) 34%, rgba(45, 75, 34, 0) 68%),
-    linear-gradient(170deg, #355828 0%, var(--color-brand-primary) 54%, var(--color-brand-primary-active) 100%);
+  padding: calc(env(safe-area-inset-top, 0px) + var(--space-6)) var(--space-6) calc(env(safe-area-inset-bottom, 0px) + var(--space-6));
+  background-color: var(--color-brand-primary);
   color: var(--color-text-on-dark);
   overflow: hidden;
   cursor: pointer;
   user-select: none;
+  -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
   opacity: 1;
-  transform: translateY(0);
-  transition: transform 0.42s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.36s ease;
+  transform: scale(1);
+  transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1), transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .opening-splash.is-leaving {
   opacity: 0;
-  transform: translateY(-100%);
+  transform: scale(1.03);
   pointer-events: none;
 }
-
-.opening-splash__bg-glow {
-  position: absolute;
-  top: 44%;
-  left: 50%;
-  width: min(86vw, 420px);
-  height: min(86vw, 420px);
-  border-radius: var(--radius-full);
-  background: radial-gradient(
-    circle,
-    rgba(255, 241, 2, 0.22) 0%,
-    rgba(188, 205, 93, 0.16) 42%,
-    rgba(45, 75, 34, 0) 74%
-  );
-  transform: translate(-50%, -50%);
-  animation: openingGlowPulse 2.4s ease-in-out infinite;
-  pointer-events: none;
-}
-
-.opening-splash__particles {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-.opening-splash__particle {
-  position: absolute;
-  border-radius: var(--radius-full);
-  background-color: var(--color-accent-gold-bright);
-  box-shadow: 0 0 10px rgba(255, 241, 2, 0.55);
-  animation: openingParticleFloat 2.2s ease-in-out infinite;
-}
-
-.opening-splash__particle--1 { top: 14%; left: 16%; width: 7px; height: 7px; animation-delay: 0s; }
-.opening-splash__particle--2 { top: 20%; left: 82%; width: 9px; height: 9px; background-color: var(--color-brand-lime); animation-delay: 0.3s; }
-.opening-splash__particle--3 { top: 32%; left: 10%; width: 5px; height: 5px; background-color: var(--color-surface); animation-delay: 0.6s; }
-.opening-splash__particle--4 { top: 28%; left: 88%; width: 6px; height: 6px; animation-delay: 0.15s; }
-.opening-splash__particle--5 { top: 58%; left: 12%; width: 8px; height: 8px; background-color: var(--color-brand-lime); animation-delay: 0.45s; }
-.opening-splash__particle--6 { top: 64%; left: 86%; width: 7px; height: 7px; animation-delay: 0.8s; }
-.opening-splash__particle--7 { top: 76%; left: 22%; width: 6px; height: 6px; background-color: var(--color-surface); animation-delay: 0.2s; }
-.opening-splash__particle--8 { top: 78%; left: 74%; width: 8px; height: 8px; background-color: var(--color-brand-lime); animation-delay: 0.55s; }
-.opening-splash__particle--9 { top: 12%; left: 52%; width: 5px; height: 5px; background-color: var(--color-surface); animation-delay: 0.7s; }
-.opening-splash__particle--10 { top: 44%; left: 6%; width: 6px; height: 6px; animation-delay: 0.95s; }
-.opening-splash__particle--11 { top: 46%; left: 92%; width: 5px; height: 5px; background-color: var(--color-surface); animation-delay: 0.35s; }
-.opening-splash__particle--12 { top: 84%; left: 48%; width: 6px; height: 6px; animation-delay: 0.5s; }
 
 .opening-splash__inner {
-  position: relative;
-  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  max-width: 360px;
+  max-width: 340px;
   width: 100%;
+  margin-bottom: var(--space-6);
 }
 
 .opening-splash__mascot-wrap {
-  width: 184px;
-  height: 184px;
+  width: 164px;
+  height: 164px;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-5);
   opacity: 0;
-  animation: openingMascotPop 0.62s cubic-bezier(0.22, 1.25, 0.36, 1) 0.08s forwards;
+  animation: openingMascotReveal 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.06s forwards;
 }
 
 .opening-splash__mascot {
-  width: 180px;
-  height: 180px;
+  width: 156px;
+  height: 156px;
   object-fit: contain;
-  filter: drop-shadow(0 10px 18px rgba(10, 20, 8, 0.35));
-}
-
-.opening-splash__pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 5px 16px;
-  margin-bottom: var(--space-3);
-  border-radius: var(--radius-full);
-  background: linear-gradient(135deg, var(--color-accent-gold-bright) 0%, #FFD43D 100%);
-  color: var(--color-text-primary);
-  font-family: var(--font-heading);
-  font-size: 0.875rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  box-shadow: 0 4px 14px rgba(10, 20, 8, 0.28);
-  opacity: 0;
-  animation: openingSlideUpFade 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.44s forwards;
 }
 
 .opening-splash__title {
   margin: 0 0 var(--space-2);
   font-family: var(--font-heading);
-  font-size: clamp(1.55rem, 6.4vw, 1.95rem);
+  font-size: clamp(1.45rem, 5.8vw, 1.8rem);
   font-weight: 900;
-  line-height: 1.28;
-  letter-spacing: 0.04em;
+  line-height: 1.25;
+  letter-spacing: 0.06em;
   color: var(--color-text-on-dark);
-  text-shadow: 0 3px 12px rgba(10, 20, 8, 0.42);
   opacity: 0;
-  animation: openingSlideUpFade 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.64s forwards;
+  animation: openingTextReveal 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.28s forwards;
 }
 
 .opening-splash__subtitle {
   margin: 0;
-  font-family: var(--font-heading);
-  font-size: 1rem;
+  font-family: var(--font-body);
+  font-size: 0.88rem;
   font-weight: 700;
   letter-spacing: 0.14em;
-  color: var(--color-brand-lime);
-  text-shadow: 0 2px 8px rgba(10, 20, 8, 0.36);
+  color: rgba(255, 255, 255, 0.8);
   opacity: 0;
-  animation: openingSlideUpFade 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.86s forwards;
+  animation: openingTextReveal 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.44s forwards;
 }
 
-.opening-splash__skip {
+.opening-splash__footer {
   position: absolute;
-  bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 6px 14px;
-  border-radius: var(--radius-full);
-  background-color: rgba(20, 36, 14, 0.56);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  color: var(--color-brand-ruby-on-dark);
-  font-size: 0.78rem;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 28px);
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  animation: openingTextReveal 0.36s ease 0.54s forwards;
+}
+
+.opening-splash__from {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.56);
+  text-transform: lowercase;
+}
+
+.opening-splash__org {
+  font-family: var(--font-heading);
+  font-size: 0.82rem;
   font-weight: 700;
   letter-spacing: 0.08em;
-  opacity: 0;
-  animation: openingSlideUpFade 0.35s ease 0.9s forwards;
+  color: rgba(255, 255, 255, 0.88);
+  white-space: nowrap;
 }
 
 /* --- PWA Install Card (Settings Panel) --- */
@@ -495,21 +409,15 @@ body.reduce-motion .opening-splash.is-leaving,
   opacity: 0;
 }
 
-body.reduce-motion .opening-splash__bg-glow,
-body.reduce-motion .opening-splash__particle,
-.opening-splash.is-reduced-motion .opening-splash__bg-glow,
-.opening-splash.is-reduced-motion .opening-splash__particle {
+body.reduce-motion body.reduce-motion .opening-splash.is-reduced-motion .opening-splash.is-reduced-motion .opening-splash__particle {
   animation: none;
 }
 
 body.reduce-motion .opening-splash__mascot-wrap,
-body.reduce-motion .opening-splash__pill,
-body.reduce-motion .opening-splash__title,
+body.reduce-motion body.reduce-motion .opening-splash__title,
 body.reduce-motion .opening-splash__subtitle,
-body.reduce-motion .opening-splash__skip,
-.opening-splash.is-reduced-motion .opening-splash__mascot-wrap,
-.opening-splash.is-reduced-motion .opening-splash__pill,
-.opening-splash.is-reduced-motion .opening-splash__title,
+body.reduce-motion .opening-splash.is-reduced-motion .opening-splash__mascot-wrap,
+.opening-splash.is-reduced-motion .opening-splash.is-reduced-motion .opening-splash__title,
 .opening-splash.is-reduced-motion .opening-splash__subtitle,
 .opening-splash.is-reduced-motion .opening-splash__skip {
   animation: none;
@@ -527,14 +435,12 @@ body.reduce-motion .opening-splash__skip,
     opacity: 0;
   }
 
-  .opening-splash__bg-glow,
-  .opening-splash__particle {
+    .opening-splash__particle {
     animation: none;
   }
 
   .opening-splash__mascot-wrap,
-  .opening-splash__pill,
-  .opening-splash__title,
+    .opening-splash__title,
   .opening-splash__subtitle,
   .opening-splash__skip {
     animation: none;

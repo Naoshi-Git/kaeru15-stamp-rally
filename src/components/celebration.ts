@@ -27,6 +27,17 @@ export function canAnimate(motionEnabled: boolean): boolean {
   return true;
 }
 
+export const HAPTIC_PATTERNS = {
+  tap: [35, 25, 45] as number[],
+  lockOn: [50, 35, 75] as number[],
+  pressTick: [32] as number[],
+  pressHalf: [45, 25, 45] as number[],
+  stampImpact: [95, 45, 140] as number[],
+  mismatch: [75, 55, 75] as number[],
+  complete: [80, 40, 80, 40, 140, 60, 200] as number[],
+  redeem: [60, 35, 90, 40, 160] as number[]
+} as const;
+
 export function triggerHaptic(pattern: number | number[], enabled: boolean): void {
   if (!enabled || typeof navigator === 'undefined') return;
   try {

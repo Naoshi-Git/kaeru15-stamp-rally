@@ -1,4 +1,5 @@
-import type * as LeafletNS from 'leaflet';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import type { SpotId } from '../config/eventData';
 
 export interface VenueMapCallbacks {
@@ -15,8 +16,6 @@ export interface VenueMapController {
 
 type LatLngTuple = readonly [number, number];
 type AccessViewMode = 'real' | 'route';
-type MapTileProviderId = 'carto' | 'osm' | 'gsi';
-type LeafletModule = typeof LeafletNS;
 
 interface DaisenSpotMeta {
   readonly id: SpotId;
@@ -44,42 +43,9 @@ interface VenueCardMeta {
   readonly pinAlign: 'top-left' | 'bottom-right' | 'top-center';
 }
 
-interface MapTileProvider {
-  readonly id: MapTileProviderId;
-  readonly label: string;
-  readonly url: string;
-  readonly attribution: string;
-  readonly subdomains?: string;
-  readonly maxZoom: number;
-}
-
-const TILE_PROVIDERS: readonly MapTileProvider[] = [
-  {
-    id: 'carto',
-    label: '見やすい地図',
-    url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-    attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors, &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>',
-    subdomains: 'abcd',
-    maxZoom: 19,
-  },
-  {
-    id: 'osm',
-    label: 'OSM',
-    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
-    maxZoom: 19,
-  },
-  {
-    id: 'gsi',
-    label: '地理院',
-    url: 'https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',
-    attribution:
-      '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a>',
-    maxZoom: 18,
-  },
-] as const;
+const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const OSM_ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors';
 
 const DAISEN_CENTER: LatLngTuple = [34.5586, 135.4824];
 
@@ -174,24 +140,7 @@ const VENUES: readonly VenueCardMeta[] = [
   },
 ] as const;
 
-let leafletLoaderPromise: Promise<LeafletModule> | null = null;
 
-async function loadLeaflet(): Promise<LeafletModule> {
-  if (!leafletLoaderPromise) {
-    leafletLoaderPromise = Promise.all([
-      import('leaflet'),
-      import('leaflet/dist/leaflet.css'),
-    ]).then(([mod]) => {
-      const maybeDefault = (mod as unknown as { default?: LeafletModule }).default;
-      return maybeDefault && typeof maybeDefault.map === 'function' ? maybeDefault : mod;
-    });
-  }
-  return leafletLoaderPromise;
-}
-
-function isBrowserOffline(): boolean {
-  return typeof navigator !== 'undefined' && navigator.onLine === false;
-}
 
 function buildGoogleMapsDirUrl(coords: LatLngTuple): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${coords[0]},${coords[1]}`;
@@ -335,7 +284,7 @@ function buildAccessRouteDiagramHtml(): string {
     <!-- 徒歩 約3分 -->
     <div class="vmap-route-connector vmap-route-connector--walk">
       <span class="vmap-route-connector-line" aria-hidden="true"></span>
-      <span class="vmap-route-step-pill vmap-route-step-pill--walk">↓ 徒歩 約3分</span>
+      <span class="vmap-route-step-chip vmap-route-step-chip--walk">↓ 徒歩 約3分</span>
     </div>
 
     <!-- 南海泉北線 泉ヶ丘駅 -->
@@ -350,7 +299,7 @@ function buildAccessRouteDiagramHtml(): string {
     <!-- 南海泉北線 乗車 約12分 -->
     <div class="vmap-route-connector vmap-route-connector--nankai">
       <span class="vmap-route-connector-line" aria-hidden="true"></span>
-      <span class="vmap-route-step-pill vmap-route-step-pill--nankai">乗車 約12分</span>
+      <span class="vmap-route-step-chip vmap-route-step-chip--nankai">乗車 約12分</span>
     </div>
 
     <!-- 三国ヶ丘駅（のりかえ） -->
@@ -365,7 +314,7 @@ function buildAccessRouteDiagramHtml(): string {
     <!-- JR阪和線 乗車 約1分 -->
     <div class="vmap-route-connector vmap-route-connector--jr">
       <span class="vmap-route-connector-line" aria-hidden="true"></span>
-      <span class="vmap-route-step-pill vmap-route-step-pill--jr">和歌山方面へ 1駅・乗車 約1分</span>
+      <span class="vmap-route-step-chip vmap-route-step-chip--jr">和歌山方面へ 1駅・乗車 約1分</span>
     </div>
 
     <!-- JR阪和線 百舌鳥駅 -->
@@ -380,7 +329,7 @@ function buildAccessRouteDiagramHtml(): string {
     <!-- 西口から徒歩 約9分 -->
     <div class="vmap-route-connector vmap-route-connector--walk">
       <span class="vmap-route-connector-line" aria-hidden="true"></span>
-      <span class="vmap-route-step-pill vmap-route-step-pill--walk">↓ 西口から徒歩 約9分（堺市博物館・どら池経由）</span>
+      <span class="vmap-route-step-chip vmap-route-step-chip--walk vmap-route-step-chip--multiline"><span class="vmap-route-step-main">↓ 西口から徒歩 約9分</span><span class="vmap-route-step-sub">堺市博物館・どら池経由</span></span>
     </div>
 
     <!-- メイン会場：大仙公園会場 -->
@@ -410,20 +359,16 @@ export function createVenueMapController(): VenueMapController {
   let daisenIllustHost: HTMLElement | null = null;
   let daisenQuickGrid: HTMLElement | null = null;
 
-  // Access map state
+  // Access map state (OSM-only real map + route diagram)
   let accessMountSeq = 0;
   let accessMode: AccessViewMode = 'real';
-  let activeTileProviderId: MapTileProviderId = 'carto';
-  let accessLeafletMap: LeafletNS.Map | null = null;
-  let accessTileLayer: LeafletNS.TileLayer | null = null;
+  let accessLeafletMap: L.Map | null = null;
+  let accessTileLayer: L.TileLayer | null = null;
   let accessRealHost: HTMLElement | null = null;
   let accessRouteHost: HTMLElement | null = null;
-  let accessTileBar: HTMLElement | null = null;
   let accessOfflineBanner: HTMLElement | null = null;
   let accessModeRealBtn: HTMLButtonElement | null = null;
   let accessModeRouteBtn: HTMLButtonElement | null = null;
-  const tileProviderButtons = new Map<MapTileProviderId, HTMLButtonElement>();
-  const failedTileProviders = new Set<MapTileProviderId>();
 
   function teardownDaisen(): void {
     daisenIllustHost = null;
@@ -440,12 +385,9 @@ export function createVenueMapController(): VenueMapController {
     accessTileLayer = null;
     accessRealHost = null;
     accessRouteHost = null;
-    accessTileBar = null;
     accessOfflineBanner = null;
     accessModeRealBtn = null;
     accessModeRouteBtn = null;
-    tileProviderButtons.clear();
-    failedTileProviders.clear();
   }
 
   function renderDaisenIllustration(): void {
@@ -499,26 +441,17 @@ export function createVenueMapController(): VenueMapController {
     }
   }
 
-  function syncTileProviderButtons(): void {
-    for (const [id, btn] of tileProviderButtons.entries()) {
-      const active = id === activeTileProviderId;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-pressed', String(active));
-    }
-  }
-
   function applyAccessMode(mode: AccessViewMode, showOfflineNotice = false): void {
     accessMode = mode;
     const isReal = mode === 'real';
 
     if (accessRealHost) {
+      accessRealHost.hidden = !isReal;
       accessRealHost.classList.toggle('vmap-hidden', !isReal);
     }
     if (accessRouteHost) {
+      accessRouteHost.hidden = isReal;
       accessRouteHost.classList.toggle('vmap-hidden', isReal);
-    }
-    if (accessTileBar) {
-      accessTileBar.classList.toggle('vmap-hidden', !isReal);
     }
     if (accessModeRealBtn) {
       accessModeRealBtn.classList.toggle('is-active', isReal);
@@ -529,6 +462,7 @@ export function createVenueMapController(): VenueMapController {
       accessModeRouteBtn.setAttribute('aria-pressed', String(!isReal));
     }
     if (accessOfflineBanner) {
+      accessOfflineBanner.hidden = !showOfflineNotice;
       accessOfflineBanner.classList.toggle('vmap-hidden', !showOfflineNotice);
     }
     if (isReal && accessLeafletMap) {
@@ -538,63 +472,10 @@ export function createVenueMapController(): VenueMapController {
     }
   }
 
-  function attachTileProvider(L: LeafletModule, map: LeafletNS.Map, providerId: MapTileProviderId, seq: number): void {
-    const provider = TILE_PROVIDERS.find((p) => p.id === providerId) ?? TILE_PROVIDERS[0];
-    activeTileProviderId = provider.id;
-    syncTileProviderButtons();
-
-    if (accessTileLayer) {
-      accessTileLayer.removeFrom(map);
-      accessTileLayer = null;
-    }
-
-    let loadedTiles = 0;
-    let tileErrors = 0;
-    let switchedAway = false;
-
-    const options: LeafletNS.TileLayerOptions = {
-      attribution: provider.attribution,
-      maxZoom: provider.maxZoom,
-      minZoom: 11,
-      ...(provider.subdomains ? { subdomains: provider.subdomains } : {}),
-    };
-
-    const layer = L.tileLayer(provider.url, options);
-
-    layer.on('tileload', () => {
-      if (destroyed || seq !== accessMountSeq || switchedAway) return;
-      loadedTiles += 1;
-      tileErrors = 0;
-    });
-
-    layer.on('tileerror', () => {
-      if (destroyed || seq !== accessMountSeq || switchedAway) return;
-      tileErrors += 1;
-      if ((loadedTiles === 0 && tileErrors >= 3) || tileErrors >= 6) {
-        switchedAway = true;
-        failedTileProviders.add(provider.id);
-        const nextProvider = TILE_PROVIDERS.find((p) => !failedTileProviders.has(p.id));
-        if (nextProvider && accessLeafletMap === map) {
-          attachTileProvider(L, map, nextProvider.id, seq);
-        } else {
-          if (accessTileLayer && accessLeafletMap) {
-            accessTileLayer.removeFrom(accessLeafletMap);
-            accessTileLayer = null;
-          }
-          applyAccessMode('route', true);
-        }
-      }
-    });
-
-    layer.addTo(map);
-    accessTileLayer = layer;
-  }
-
-  async function initAccessLeaflet(seq: number): Promise<void> {
+  function initAccessLeaflet(seq: number): void {
     if (!accessRealHost) return;
 
     try {
-      const L = await loadLeaflet();
       if (destroyed || seq !== accessMountSeq || !accessRealHost) return;
 
       const map = L.map(accessRealHost, {
@@ -607,10 +488,48 @@ export function createVenueMapController(): VenueMapController {
       });
 
       accessLeafletMap = map;
-      failedTileProviders.clear();
-      attachTileProvider(L, map, activeTileProviderId, seq);
 
-      // 3 Venue markers only (no polylines connecting venues)
+      const bounds = L.latLngBounds(VENUES.map((v) => [v.coords[0], v.coords[1]] as [number, number]));
+      const fitOptions: L.FitBoundsOptions = {
+        paddingTopLeft: [52, 54],
+        paddingBottomRight: [52, 54],
+      };
+
+      // Fit bounds cleanly once before attaching OSM tiles to avoid cancelled-tile false errors
+      map.invalidateSize({ animate: false });
+      map.fitBounds(bounds, fitOptions);
+
+      let loadedTiles = 0;
+      let tileErrors = 0;
+      const layer = L.tileLayer(OSM_TILE_URL, {
+        attribution: OSM_ATTRIBUTION,
+        maxZoom: 19,
+        minZoom: 11,
+      });
+
+      layer.on('tileload', () => {
+        if (destroyed || seq !== accessMountSeq) return;
+        loadedTiles += 1;
+        tileErrors = 0;
+      });
+
+      layer.on('tileerror', () => {
+        if (destroyed || seq !== accessMountSeq) return;
+        tileErrors += 1;
+        // Only fall back when genuinely offline or zero tiles could load at all
+        if (loadedTiles === 0 && tileErrors >= 8) {
+          if (accessTileLayer && accessLeafletMap) {
+            accessTileLayer.removeFrom(accessLeafletMap);
+            accessTileLayer = null;
+          }
+          applyAccessMode('route', true);
+        }
+      });
+
+      layer.addTo(map);
+      accessTileLayer = layer;
+
+      // 3 Venue markers only (no polylines connecting venues), with popups strictly contained inside map frame
       for (const venue of VENUES) {
         const icon = L.divIcon({
           className: 'vmap-pin-icon',
@@ -623,21 +542,21 @@ export function createVenueMapController(): VenueMapController {
           icon,
           zIndexOffset: venue.isMain ? 500 : 300,
         })
-          .bindPopup(buildVenuePopupHtml(venue))
+          .bindPopup(buildVenuePopupHtml(venue), {
+            maxWidth: 210,
+            minWidth: 168,
+            autoPan: true,
+            keepInView: true,
+            autoPanPaddingTopLeft: L.point(58, 14),
+            autoPanPaddingBottomRight: L.point(16, 16),
+            offset: L.point(0, -14),
+          })
           .addTo(map);
       }
-
-      const bounds = L.latLngBounds(VENUES.map((v) => [v.coords[0], v.coords[1]] as [number, number]));
-      const fitOptions: LeafletNS.FitBoundsOptions = {
-        paddingTopLeft: [64, 58],
-        paddingBottomRight: [64, 58],
-      };
-      map.fitBounds(bounds, fitOptions);
 
       window.requestAnimationFrame(() => {
         if (!destroyed && seq === accessMountSeq) {
           map.invalidateSize({ animate: false });
-          map.fitBounds(bounds, fitOptions);
         }
       });
     } catch {
@@ -758,59 +677,12 @@ export function createVenueMapController(): VenueMapController {
       modeSwitch.append(realBtn, routeBtn);
       mapHeader.append(mapTitle, modeSwitch);
 
-      // Tile provider selector pills (visible in real map mode)
-      const tileBar = document.createElement('div');
-      tileBar.className = 'vmap-tile-bar';
-      tileBar.setAttribute('role', 'group');
-      tileBar.setAttribute('aria-label', '地図デザインのきりかえ');
-
-      const tileBarLabel = document.createElement('span');
-      tileBarLabel.className = 'vmap-tile-bar-label';
-      tileBarLabel.textContent = '地図の種類：';
-      tileBar.appendChild(tileBarLabel);
-
-      const tilePillGroup = document.createElement('div');
-      tilePillGroup.className = 'vmap-tile-pills';
-
-      for (const provider of TILE_PROVIDERS) {
-        const pill = document.createElement('button');
-        pill.type = 'button';
-        pill.className = 'vmap-tile-pill';
-        pill.textContent = provider.label;
-        pill.setAttribute('aria-pressed', String(provider.id === activeTileProviderId));
-        pill.addEventListener('click', () => {
-          if (isBrowserOffline()) {
-            applyAccessMode('route', true);
-            return;
-          }
-          failedTileProviders.delete(provider.id);
-          activeTileProviderId = provider.id;
-          syncTileProviderButtons();
-
-          if (accessLeafletMap) {
-            const currentSeq = accessMountSeq;
-            const currentMap = accessLeafletMap;
-            void loadLeaflet().then((L) => {
-              if (!destroyed && currentSeq === accessMountSeq && accessLeafletMap === currentMap) {
-                attachTileProvider(L, currentMap, provider.id, currentSeq);
-              }
-            });
-          } else {
-            applyAccessMode('real', false);
-            void initAccessLeaflet(accessMountSeq);
-          }
-        });
-        tileProviderButtons.set(provider.id, pill);
-        tilePillGroup.appendChild(pill);
-      }
-
-      tileBar.appendChild(tilePillGroup);
-
       const offlineBanner = document.createElement('div');
       offlineBanner.className = 'vmap-banner vmap-hidden';
+      offlineBanner.hidden = true;
       offlineBanner.setAttribute('role', 'status');
       offlineBanner.innerHTML =
-        '<p class="vmap-banner-text">オフラインまたは通信が不安定なため、わかりやすい路線図で表示しています。</p>';
+        '<p class="vmap-banner-text">オフラインのため、わかりやすい路線図で表示しています。</p>';
 
       const stage = document.createElement('div');
       stage.className = 'vmap-stage';
@@ -824,7 +696,7 @@ export function createVenueMapController(): VenueMapController {
       routeHost.innerHTML = buildAccessRouteDiagramHtml();
 
       stage.append(realHost, routeHost);
-      mapCard.append(mapHeader, tileBar, offlineBanner, stage);
+      mapCard.append(mapHeader, offlineBanner, stage);
 
       // --- Section 2: Visual Transit Timeline ---
       const transitCard = document.createElement('section');
@@ -926,20 +798,14 @@ export function createVenueMapController(): VenueMapController {
       // Store DOM refs
       accessRealHost = realHost;
       accessRouteHost = routeHost;
-      accessTileBar = tileBar;
       accessOfflineBanner = offlineBanner;
       accessModeRealBtn = realBtn;
       accessModeRouteBtn = routeBtn;
-      syncTileProviderButtons();
 
       realBtn.addEventListener('click', () => {
-        if (isBrowserOffline()) {
-          applyAccessMode('route', true);
-          return;
-        }
         applyAccessMode('real', false);
         if (!accessLeafletMap) {
-          void initAccessLeaflet(accessMountSeq);
+          initAccessLeaflet(accessMountSeq);
         }
       });
 
@@ -947,12 +813,8 @@ export function createVenueMapController(): VenueMapController {
         applyAccessMode('route', false);
       });
 
-      if (isBrowserOffline()) {
-        applyAccessMode('route', true);
-      } else {
-        applyAccessMode('real', false);
-        void initAccessLeaflet(seq);
-      }
+      applyAccessMode('real', false);
+      initAccessLeaflet(seq);
     },
 
     invalidateSize(): void {

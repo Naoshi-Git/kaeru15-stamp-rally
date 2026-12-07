@@ -11,46 +11,11 @@ export interface ScannerController {
   stop: () => void;
   decodeFile: (file: File) => void;
   getExpectedSpotId: () => SpotId | null;
-  isNfcSupported: () => boolean;
-  startNfcScan: () => Promise<void>;
-  stopNfcScan: () => void;
 }
 
 type QrLocation = NonNullable<ReturnType<typeof jsQR>>['location'];
 
-interface NdefRecordLike {
-  recordType?: string;
-  encoding?: string;
-  data?: DataView | ArrayBuffer | ArrayBufferView;
-}
-
-interface NdefReadingEventLike extends Event {
-  message?: {
-    records?: readonly NdefRecordLike[];
-  };
-}
-
-interface NdefReaderLike extends EventTarget {
-  scan: (options?: { signal?: AbortSignal }) => Promise<void>;
-}
-
 const LOCK_ON_DELAY_MS = 650;
-
-function decodeNdefRecordText(record: NdefRecordLike): string {
-  if (!record.data) return '';
-  try {
-    const decoder = new TextDecoder(record.encoding || 'utf-8');
-    if (record.data instanceof ArrayBuffer) {
-      return decoder.decode(record.data);
-    }
-    if (ArrayBuffer.isView(record.data)) {
-      return decoder.decode(record.data);
-    }
-  } catch {
-    // Fallback to empty string on decode error
-  }
-  return '';
-}
 
 export function createScannerController(options: {
   modalEl: HTMLElement;
@@ -59,28 +24,19 @@ export function createScannerController(options: {
   canvasEl: HTMLCanvasElement;
   statusEl: HTMLElement;
   feedbackEl: HTMLElement;
-  onDetected: (spot: SpotConfig, via: 'qr' | 'nfc') => void;
-  onMismatch?: (detected: SpotConfig, expected: SpotConfig, via: 'qr' | 'nfc') => void;
+  onDetected: (spot: SpotConfig, via: 'qr') => void;
+  onMismatch?: (detected: SpotConfig, expected: SpotConfig, via: 'qr') => void;
   onLockOnStart?: (spot: SpotConfig) => void;
-  nfcStatusEl?: HTMLElement | null;
 }): ScannerController {
   let stream: MediaStream | null = null;
   let rafId: number | null = null;
   let expectedSpotId: SpotId | null = null;
   let isLockedOn = false;
   let lockOnTimer: number | null = null;
-  let nfcAbortController: AbortController | null = null;
-  let nfcScanning = false;
 
   const setUnavailableState = (unavailable: boolean, message: string) => {
     options.stageEl.classList.toggle('is-camera-unavailable', unavailable);
     options.statusEl.textContent = message;
-  };
-
-  const setNfcStatus = (message: string) => {
-    if (options.nfcStatusEl) {
-      options.nfcStatusEl.textContent = message;
-    }
   };
 
   const drawBackdrop = (message?: string) => {
@@ -118,65 +74,37 @@ export function createScannerController(options: {
     ];
 
     ctx.save();
-
-    // Translucent golden-green lock-on highlight fill
+    ctx.fillStyle = 'rgba(22, 101, 52, 0.22)';
     ctx.beginPath();
     ctx.moveTo(corners[0].x, corners[0].y);
-    ctx.lineTo(corners[1].x, corners[1].y);
-    ctx.lineTo(corners[2].x, corners[2].y);
-    ctx.lineTo(corners[3].x, corners[3].y);
+    for (let i = 1; i < corners.length; i += 1) {
+      ctx.lineTo(corners[i].x, corners[i].y);
+    }
     ctx.closePath();
-    ctx.fillStyle = 'rgba(188, 205, 93, 0.24)';
     ctx.fill();
 
-    // Outer deep green stroke for high contrast
-    ctx.lineWidth = 7;
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#2D4B22';
-    ctx.stroke();
-
-    // Inner bright gold stroke
-    ctx.lineWidth = 3.5;
     ctx.strokeStyle = '#FFF102';
+    ctx.lineWidth = 5;
+    ctx.lineJoin = 'round';
     ctx.stroke();
 
-    // Corner anchor dots
+    ctx.strokeStyle = '#22C55E';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
     for (const pt of corners) {
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
+      ctx.arc(pt.x, pt.y, 5.5, 0, Math.PI * 2);
       ctx.fillStyle = '#FFF102';
       ctx.fill();
+      ctx.strokeStyle = '#166534';
       ctx.lineWidth = 2;
-      ctx.strokeStyle = '#2D4B22';
       ctx.stroke();
     }
-
     ctx.restore();
   };
 
-  const clearLockOnState = () => {
-    if (lockOnTimer !== null) {
-      window.clearTimeout(lockOnTimer);
-      lockOnTimer = null;
-    }
-    isLockedOn = false;
-    options.stageEl.classList.remove('is-qr-locked');
-  };
-
-  const stopNfcScan = () => {
-    if (nfcAbortController) {
-      try {
-        nfcAbortController.abort();
-      } catch {
-        // Ignore abort errors
-      }
-      nfcAbortController = null;
-    }
-    nfcScanning = false;
-  };
-
-  const stop = () => {
-    clearLockOnState();
+  const stopCameraStream = () => {
     if (rafId !== null) {
       cancelAnimationFrame(rafId);
       rafId = null;
@@ -190,26 +118,34 @@ export function createScannerController(options: {
       stream = null;
     }
     options.videoEl.srcObject = null;
-    stopNfcScan();
   };
 
-  const triggerLockOn = (
-    matched: SpotConfig,
-    via: 'qr' | 'nfc',
-    qrLocation?: QrLocation
-  ) => {
+  const clearLockOnState = () => {
+    if (lockOnTimer !== null) {
+      window.clearTimeout(lockOnTimer);
+      lockOnTimer = null;
+    }
+    isLockedOn = false;
+    options.stageEl.classList.remove('is-qr-locked');
+  };
+
+  const stop = () => {
+    clearLockOnState();
+    stopCameraStream();
+  };
+
+  const triggerLockOnAndFinish = (matched: SpotConfig, location?: QrLocation) => {
     if (isLockedOn) return;
     isLockedOn = true;
 
-    // Freeze live camera preview on the detected frame
+    // Freeze live video frame on canvas while showing lock-on feedback
     if (rafId !== null) {
       cancelAnimationFrame(rafId);
       rafId = null;
     }
-    stopNfcScan();
 
-    if (qrLocation) {
-      drawQrLockOnFrame(qrLocation);
+    if (location) {
+      drawQrLockOnFrame(location);
     }
 
     options.stageEl.classList.add('is-qr-locked');
@@ -217,20 +153,22 @@ export function createScannerController(options: {
     options.feedbackEl.textContent = '';
     options.onLockOnStart?.(matched);
 
-    const targetExpectedId = expectedSpotId;
-
+    const capturedExpectedId = expectedSpotId;
     lockOnTimer = window.setTimeout(() => {
       lockOnTimer = null;
       stop();
 
-      if (targetExpectedId && matched.id !== targetExpectedId) {
-        const expectedSpot = getSpotById(targetExpectedId);
-        if (expectedSpot && options.onMismatch) {
-          options.onMismatch(matched, expectedSpot, via);
-          return;
+      const expectedSpot = capturedExpectedId ? getSpotById(capturedExpectedId) : undefined;
+      if (expectedSpot && expectedSpot.id !== matched.id) {
+        if (options.onMismatch) {
+          options.onMismatch(matched, expectedSpot, 'qr');
+        } else {
+          options.feedbackEl.textContent = `あれ？ここは「${matched.shortName}」だよ！（えらんだ「${expectedSpot.shortName}」とは ちがうよ〜）`;
         }
+        return;
       }
-      options.onDetected(matched, via);
+
+      options.onDetected(matched, 'qr');
     }, LOCK_ON_DELAY_MS);
   };
 
@@ -251,7 +189,7 @@ export function createScannerController(options: {
         if (qr && qr.data) {
           const matched = resolveSpotFromInput(qr.data);
           if (matched) {
-            triggerLockOn(matched, 'qr', qr.location);
+            triggerLockOnAndFinish(matched, qr.location);
             return;
           }
         }
@@ -260,9 +198,9 @@ export function createScannerController(options: {
     rafId = requestAnimationFrame(tickLoop);
   };
 
-  const start = (newExpectedSpotId?: SpotId | null) => {
+  const start = (nextExpectedSpotId: SpotId | null = null) => {
     stop();
-    expectedSpotId = newExpectedSpotId ?? null;
+    expectedSpotId = nextExpectedSpotId ?? null;
     options.feedbackEl.textContent = '';
     setUnavailableState(false, 'カメラを じゅんびしてるよ…');
     drawBackdrop('カメラを じゅんびしてるよ…');
@@ -295,11 +233,7 @@ export function createScannerController(options: {
         if (playPromise && typeof playPromise.catch === 'function') {
           playPromise.catch(() => {});
         }
-        const targetSpot = expectedSpotId ? getSpotById(expectedSpotId) : undefined;
-        const readyMsg = targetSpot
-          ? `「${targetSpot.shortName}」の QRコードを わくに うつしてね！`
-          : 'わくのなかに QRコードを うつしてね！';
-        setUnavailableState(false, readyMsg);
+        setUnavailableState(false, 'わくのなかに QRコードを うつしてね！');
         tickLoop();
       })
       .catch(() => {
@@ -326,10 +260,9 @@ export function createScannerController(options: {
         if (qr && qr.data) {
           const matched = resolveSpotFromInput(qr.data);
           if (matched) {
-            triggerLockOn(matched, 'qr', qr.location);
+            triggerLockOnAndFinish(matched, qr.location);
           } else {
-            options.feedbackEl.textContent =
-              'かえるまつりの QRコードじゃないみたい。もういちど みてね！';
+            options.feedbackEl.textContent = 'かえるまつりの QRコードじゃないみたい。もういちど みてね！';
           }
         } else {
           options.feedbackEl.textContent =
@@ -343,94 +276,7 @@ export function createScannerController(options: {
     reader.readAsDataURL(file);
   };
 
-  const getExpectedSpotId = (): SpotId | null => expectedSpotId;
+  const getExpectedSpotId = () => expectedSpotId;
 
-  const isNfcSupported = (): boolean =>
-    typeof window !== 'undefined' && 'NDEFReader' in window;
-
-  const startNfcScan = async (): Promise<void> => {
-    if (!isNfcSupported()) {
-      setNfcStatus('この たんまつは NFCに たいおうしていないよ。QRコードを使ってね！');
-      return;
-    }
-    if (nfcScanning || isLockedOn) return;
-
-    const ReaderCtor = (
-      window as unknown as { NDEFReader?: new () => NdefReaderLike }
-    ).NDEFReader;
-    if (!ReaderCtor) {
-      setNfcStatus('この たんまつは NFCに たいおうしていないよ。QRコードを使ってね！');
-      return;
-    }
-
-    stopNfcScan();
-    nfcAbortController = new AbortController();
-    nfcScanning = true;
-    setNfcStatus('NFCタグに スマホを ぴたっと かざしてね…');
-
-    try {
-      const ndef = new ReaderCtor();
-      await ndef.scan({ signal: nfcAbortController.signal });
-
-      ndef.addEventListener(
-        'reading',
-        (event: Event) => {
-          if (isLockedOn) return;
-          const readingEvent = event as NdefReadingEventLike;
-          const records = readingEvent.message?.records ?? [];
-          let matchedSpot: SpotConfig | null = null;
-
-          for (const record of records) {
-            if (
-              record.recordType === 'url' ||
-              record.recordType === 'text' ||
-              record.data
-            ) {
-              const decoded = decodeNdefRecordText(record);
-              const candidate = resolveSpotFromInput(decoded);
-              if (candidate) {
-                matchedSpot = candidate;
-                break;
-              }
-            }
-          }
-
-          if (matchedSpot) {
-            setNfcStatus(`「${matchedSpot.shortName}」を NFCで はっけん！`);
-            triggerLockOn(matchedSpot, 'nfc');
-          } else {
-            options.feedbackEl.textContent =
-              'かえるまつりの NFCタグじゃないみたい。もういちど かざしてね！';
-          }
-        },
-        { signal: nfcAbortController.signal }
-      );
-
-      ndef.addEventListener(
-        'readingerror',
-        () => {
-          if (isLockedOn) return;
-          options.feedbackEl.textContent =
-            'NFCが よみとれなかったよ。もういちど ゆっくり かざしてね！';
-        },
-        { signal: nfcAbortController.signal }
-      );
-    } catch (err) {
-      nfcScanning = false;
-      const isAbort = err instanceof DOMException && err.name === 'AbortError';
-      if (!isAbort) {
-        setNfcStatus('NFCを かいしできなかったよ。QRコードか 4けたの すうじを つかってね！');
-      }
-    }
-  };
-
-  return {
-    start,
-    stop,
-    decodeFile,
-    getExpectedSpotId,
-    isNfcSupported,
-    startNfcScan,
-    stopNfcScan
-  };
+  return { start, stop, decodeFile, getExpectedSpotId };
 }

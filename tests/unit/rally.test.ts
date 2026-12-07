@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { shouldPlayOpening } from '../../src/components/openingSplash';
 import { resolveSpotFromInput, SPOTS } from '../../src/config/eventData';
 import {
   countPlayerStamps,
@@ -109,5 +110,31 @@ describe('Code quality & visitor-facing copy hygiene', () => {
       const css = fs.readFileSync(path.join(stylesDir, file), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '');
       expect(css, `Found !important in ${file}`).not.toContain('!important');
     }
+  });
+});
+
+describe('UX enhancements (NFC via, haptic setting, opening splash, rich mascot GIF)', () => {
+  it('persists hapticEnabled and nfc stamp source across serialize/hydrate', () => {
+    const state = createInitialState(true);
+    state.hapticEnabled = false;
+    stampSpot(state, 'ennichi', 'nfc');
+
+    const restored = createInitialState(true);
+    hydrateState(restored, JSON.parse(serializeState(state)));
+    expect(restored.hapticEnabled).toBe(false);
+    expect(restored.players[0].stamps.ennichi?.via).toBe('nfc');
+  });
+
+  it('skips opening splash on URL spot deep links or reduced motion', () => {
+    expect(shouldPlayOpening(true, true)).toBe(false);
+    expect(shouldPlayOpening(false, false)).toBe(false);
+  });
+
+  it('provides an upgraded rich mascot-dance.gif asset', () => {
+    const gifPath = path.resolve(process.cwd(), 'public/assets/mascot-dance.gif');
+    expect(fs.existsSync(gifPath)).toBe(true);
+    const stat = fs.statSync(gifPath);
+    expect(stat.size).toBeGreaterThan(50000);
+    expect(stat.size).toBeLessThan(400000);
   });
 });

@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
   <meta name="theme-color" content="#2D4B22">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="かえる祭りラリー">
   <title>第15回 堺よさこいかえる祭り｜デジタルスタンプラリー</title>
   <meta name="description" content="2027年2月28日開催・第15回 堺よさこいかえる祭りの大仙公園デジタルスタンプラリー。4つのスポットをめぐってごほうびをゲットしよう！">
   <meta property="og:title" content="第15回 堺よさこいかえる祭り｜デジタルスタンプラリー">
@@ -115,6 +117,8 @@
           </div>
           <div id="stampGrid" class="stamp-grid"></div>
         </div>
+
+        <div id="pwaTopBannerHost"></div>
       </section>
 
       <!-- TAB 2: 会場マップ・おたのしみ -->
@@ -263,6 +267,10 @@
         </button>
       </div>
 
+      <div id="scannerTargetBanner" class="scanner-target-banner" hidden></div>
+
+      <div id="scannerMismatchBox" class="scanner-mismatch-card" role="alert" hidden></div>
+
       <div id="scannerStage" class="scanner-stage">
         <canvas id="qrLiveCanvas" width="360" height="360"></canvas>
         <div class="scan-reticle" aria-hidden="true">
@@ -278,6 +286,13 @@
           <span>しゃしんから よみとる</span>
         </label>
         <input type="file" id="qrFileInput" class="sr-only" accept="image/*" capture="environment">
+      </div>
+
+      <div id="scannerNfcWrap" class="scanner-nfc-wrap" hidden>
+        <button type="button" id="btnScannerNfc" class="dads-btn dads-btn-outline dads-btn--compact scanner-nfc-btn">
+          <span>NFCタグに タッチして よみとる</span>
+        </button>
+        <p id="scannerNfcStatus" class="scanner-nfc-status" aria-live="polite"></p>
       </div>
 
       <div class="scanner-code-section">
@@ -355,7 +370,17 @@
           <span>スタンプの おと</span>
           <span id="labelSoundState" class="tabular-nums">OFF</span>
         </button>
+        <button type="button" id="btnToggleHaptic" class="dads-btn dads-btn-outline dads-btn--between">
+          <span>バイブ（しんどう）</span>
+          <span id="labelHapticState" class="tabular-nums">ON</span>
+        </button>
+        <button type="button" id="btnReplayOpening" class="dads-btn dads-btn-outline dads-btn--between">
+          <span>オープニングを もういちど みる</span>
+          <span aria-hidden="true">▶</span>
+        </button>
       </div>
+
+      <div id="pwaSettingsHost" class="pwa-settings-host"></div>
 
       <div class="settings-info-box">
         <div class="settings-info-title">スタンプの ほぞん</div>
@@ -434,6 +459,9 @@
       </div>
     </div>
   </div>
+
+  <!-- Interactive Stamp Press Stage Host -->
+  <div id="stampPressHost"></div>
 
   <script type="module" src="/src/main.ts"></script>
 </body>

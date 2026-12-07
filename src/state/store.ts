@@ -2,7 +2,7 @@ import { DEFAULT_PLAYER_NAMES, PLAYER_COLORS, SPOTS, type SpotId } from '../conf
 
 export interface StampRecord {
   stampedAt: string;
-  via: 'qr' | 'code' | 'family' | 'staff';
+  via: 'qr' | 'code' | 'nfc' | 'family' | 'staff';
 }
 
 export interface RedemptionRecord {
@@ -30,6 +30,7 @@ export interface RallyState {
   furigana: boolean;
   soundEnabled: boolean;
   motionEnabled: boolean;
+  hapticEnabled: boolean;
   prizeStatus: PrizeStatusMode;
   activeTab: AppTab;
   activeMapMode: MapViewMode;
@@ -64,6 +65,7 @@ export function createInitialState(prefersReducedMotion = false): RallyState {
     furigana: true,
     soundEnabled: false,
     motionEnabled: !prefersReducedMotion,
+    hapticEnabled: true,
     prizeStatus: 'first10',
     activeTab: 'rally',
     activeMapMode: 'park',
@@ -102,6 +104,7 @@ export function serializeState(state: RallyState): string {
     furigana: state.furigana,
     soundEnabled: state.soundEnabled,
     motionEnabled: state.motionEnabled,
+    hapticEnabled: state.hapticEnabled,
     prizeStatus: state.prizeStatus
   });
 }
@@ -123,7 +126,7 @@ export function hydrateState(state: RallyState, parsed: unknown): void {
             const rec = item as Record<string, unknown>;
             cleanStamps[sp.id] = {
               stampedAt: typeof rec.stampedAt === 'string' ? rec.stampedAt : new Date().toISOString(),
-              via: rec.via === 'code' || rec.via === 'family' || rec.via === 'staff' ? rec.via : 'qr'
+              via: rec.via === 'code' || rec.via === 'nfc' || rec.via === 'family' || rec.via === 'staff' ? rec.via : 'qr'
             };
           }
         }
@@ -163,6 +166,7 @@ export function hydrateState(state: RallyState, parsed: unknown): void {
   if (typeof data.furigana === 'boolean') state.furigana = data.furigana;
   if (typeof data.soundEnabled === 'boolean') state.soundEnabled = data.soundEnabled;
   if (typeof data.motionEnabled === 'boolean') state.motionEnabled = data.motionEnabled;
+  if (typeof data.hapticEnabled === 'boolean') state.hapticEnabled = data.hapticEnabled;
 
   if (
     data.prizeStatus === 'first10' ||

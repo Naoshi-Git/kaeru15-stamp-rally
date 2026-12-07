@@ -1,0 +1,940 @@
+/* ==========================================================================
+   会場マップ（大仙公園）＆ 3会場アクセス・乗換案内 専用スタイル
+   - 強制上書きを使わず詳細度とコンポーネントスコープで安全に制御
+   - tokens.css のデザイントークンを活用
+   - 375px〜393px モバイル最適化 / タップ領域 44px 以上 / コントラスト比 4.5:1 以上
+   ========================================================================== */
+
+/* ---------- 共通コンテナ ---------- */
+.vmap-root,
+.vmap-access-root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  min-width: 0;
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+}
+
+.vmap-root *,
+.vmap-access-root * {
+  box-sizing: border-box;
+}
+
+.vmap-hidden {
+  display: none;
+}
+
+/* ---------- ツールバー（モード切替・現在地ボタン） ---------- */
+.vmap-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.vmap-mode-switch {
+  display: inline-flex;
+  flex: 1 1 210px;
+  min-width: 0;
+  padding: 3px;
+  background-color: var(--color-surface-muted);
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  gap: 3px;
+}
+
+.vmap-mode-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-2);
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.25;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.vmap-mode-btn:hover {
+  background-color: var(--color-brand-subtle);
+}
+
+.vmap-mode-btn.is-active {
+  background-color: var(--color-brand-primary);
+  color: var(--color-surface);
+}
+
+.vmap-gps-btn {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1.5px solid var(--color-brand-primary);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  color: var(--color-brand-primary);
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.vmap-gps-btn:hover {
+  background-color: var(--color-brand-subtle);
+}
+
+.vmap-gps-btn.is-tracking {
+  background-color: var(--color-brand-primary);
+  color: var(--color-surface);
+}
+
+.vmap-gps-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ---------- 通知バナー（オフライン・GPS状態） ---------- */
+.vmap-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--color-status-warning-border);
+  background-color: var(--color-status-warning-bg);
+  color: var(--color-text-primary);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.vmap-banner--info {
+  border-color: var(--color-brand-primary);
+  background-color: var(--color-brand-subtle);
+}
+
+.vmap-banner-text {
+  flex: 1 1 180px;
+  min-width: 0;
+  margin: 0;
+}
+
+.vmap-banner-action {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  border: 1.5px solid var(--color-brand-primary);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-brand-primary);
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.vmap-banner-action:hover {
+  background-color: var(--color-brand-subtle);
+}
+
+/* ---------- マップ表示フレーム ---------- */
+.vmap-stage {
+  position: relative;
+  width: 100%;
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background-color: var(--color-brand-subtle);
+  overflow: hidden;
+}
+
+.vmap-leaflet-host {
+  width: 100%;
+  height: 348px;
+  background-color: var(--color-bg-washi);
+  position: relative;
+  z-index: 1;
+}
+
+.vmap-leaflet-host--wide {
+  height: 292px;
+}
+
+.vmap-illust-host {
+  width: 100%;
+  background-color: var(--color-bg-washi);
+}
+
+.vmap-illust-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* ---------- Leaflet コントロールのアクセシビリティ最適化 ---------- */
+.vmap-stage .leaflet-container {
+  font-family: var(--font-body);
+  background-color: var(--color-bg-washi);
+  color: var(--color-text-primary);
+}
+
+.vmap-stage .leaflet-control-zoom {
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(26, 26, 28, 0.16);
+}
+
+.vmap-stage .leaflet-control-zoom a {
+  width: 44px;
+  height: 44px;
+  line-height: 42px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--color-brand-primary);
+  background-color: var(--color-surface);
+}
+
+.vmap-stage .leaflet-control-zoom a:hover {
+  background-color: var(--color-brand-subtle);
+  color: var(--color-brand-primary-hover);
+}
+
+.vmap-stage .leaflet-control-attribution {
+  font-size: 0.68rem;
+  background-color: rgba(255, 255, 255, 0.9);
+  color: var(--color-text-secondary);
+  padding: 2px 6px;
+}
+
+.vmap-stage .leaflet-control-attribution a {
+  color: var(--color-brand-primary);
+  text-decoration: underline;
+}
+
+.vmap-stage .leaflet-popup-content-wrapper {
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-border-strong);
+  box-shadow: 0 6px 18px rgba(26, 26, 28, 0.18);
+  color: var(--color-text-primary);
+}
+
+.vmap-stage .leaflet-popup-content {
+  margin: var(--space-3);
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.vmap-popup-title {
+  margin: 0 0 var(--space-1);
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--color-brand-primary);
+}
+
+.vmap-popup-meta {
+  margin: 0 0 var(--space-1);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-accent-vermilion);
+}
+
+.vmap-popup-desc {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+}
+
+/* ---------- カスタムHTMLピン（Leaflet divIcon） ---------- */
+.vmap-stage .leaflet-div-icon.vmap-pin-icon {
+  background: transparent;
+  border: none;
+}
+
+/* スタンプスポットピン */
+.vmap-spot-pin {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 4px 10px 4px 5px;
+  border-radius: var(--radius-full);
+  border: 2.5px solid var(--color-surface);
+  background-color: var(--color-accent-vermilion);
+  color: var(--color-surface);
+  font-family: var(--font-body);
+  font-size: 0.76rem;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(26, 26, 28, 0.28);
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+  transition: transform 0.16s ease, background-color 0.2s ease;
+}
+
+.vmap-spot-pin:hover {
+  transform: translate(-50%, -54%) scale(1.04);
+}
+
+.vmap-spot-pin.is-stamped {
+  background-color: var(--color-status-success);
+}
+
+.vmap-spot-pin-badge {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface);
+  color: var(--color-accent-vermilion);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.82rem;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.vmap-spot-pin.is-stamped .vmap-spot-pin-badge {
+  background-color: var(--color-accent-gold-bright);
+  color: var(--color-text-primary);
+}
+
+.vmap-spot-pin-label {
+  display: inline-block;
+}
+
+/* 未獲得スポットのパルス演出 */
+.vmap-spot-pin.is-unstamped::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--color-accent-vermilion);
+  opacity: 0;
+  pointer-events: none;
+  animation: vmapPinPulse 2.1s ease-out infinite;
+}
+
+@keyframes vmapPinPulse {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+}
+
+/* 施設・目印ピン */
+.vmap-poi-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--color-surface);
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(26, 26, 28, 0.22);
+  transform: translate(-50%, -50%);
+}
+
+.vmap-poi-pin--hq {
+  background-color: var(--color-brand-primary);
+  color: var(--color-accent-gold-bright);
+  border-color: var(--color-accent-gold-bright);
+}
+
+.vmap-poi-pin--toilet {
+  background-color: #1D4ED8;
+  color: var(--color-surface);
+}
+
+.vmap-poi-pin--landmark {
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  border-color: var(--color-border-ui);
+}
+
+.vmap-poi-pin--station {
+  background-color: #0369A1;
+  color: var(--color-surface);
+}
+
+/* 3会場広域マップの会場ピン */
+.vmap-venue-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 4px 10px 4px 5px;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--color-surface);
+  background-color: var(--color-brand-primary);
+  color: var(--color-surface);
+  font-family: var(--font-body);
+  font-size: 0.76rem;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(26, 26, 28, 0.26);
+  transform: translate(-50%, -50%);
+}
+
+.vmap-venue-pin--main {
+  background-color: var(--color-accent-vermilion);
+}
+
+.vmap-venue-pin-num {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-accent-gold-bright);
+  color: var(--color-text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.74rem;
+  font-weight: 900;
+}
+
+/* GPS現在地ブルードット */
+.vmap-user-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-full);
+  background-color: #2563EB;
+  border: 3px solid var(--color-surface);
+  box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.25);
+  transform: translate(-50%, -50%);
+}
+
+/* ---------- イラスト図インタラクティブSVG ---------- */
+.vmap-svg-spot {
+  cursor: pointer;
+}
+
+.vmap-svg-spot:hover .vmap-svg-spot-card {
+  filter: brightness(0.97);
+}
+
+/* ---------- 凡例バー ---------- */
+.vmap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}
+
+.vmap-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.vmap-legend-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-full);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.vmap-legend-dot--unstamped {
+  background-color: var(--color-accent-vermilion);
+}
+
+.vmap-legend-dot--stamped {
+  background-color: var(--color-status-success);
+}
+
+.vmap-legend-dot--hq {
+  background-color: var(--color-brand-primary);
+  border: 2px solid var(--color-accent-gold-bright);
+}
+
+.vmap-legend-dot--toilet {
+  background-color: #1D4ED8;
+}
+
+.vmap-legend-line {
+  width: 18px;
+  height: 0;
+  border-top: 2.5px dashed var(--color-accent-obi);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+/* ---------- 4スポット クイック選択バー ---------- */
+.vmap-quick-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.vmap-quick-heading {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--color-brand-primary);
+}
+
+.vmap-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.vmap-quick-chip {
+  min-height: 52px;
+  min-width: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--color-accent-vermilion);
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.vmap-quick-chip:hover {
+  background-color: var(--color-accent-vermilion-subtle);
+}
+
+.vmap-quick-chip.is-stamped {
+  border-color: var(--color-status-success);
+  background-color: var(--color-brand-subtle);
+}
+
+.vmap-quick-num {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-accent-vermilion);
+  color: var(--color-surface);
+  font-size: 0.82rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.vmap-quick-chip.is-stamped .vmap-quick-num {
+  background-color: var(--color-status-success);
+}
+
+.vmap-quick-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.vmap-quick-name {
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.vmap-quick-status {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--color-accent-vermilion);
+}
+
+.vmap-quick-chip.is-stamped .vmap-quick-status {
+  color: var(--color-status-success);
+}
+
+/* ---------- 3会場アクセス・乗換案内 ---------- */
+.vmap-section-card {
+  background-color: var(--color-surface);
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.vmap-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.vmap-section-title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--color-brand-primary);
+  line-height: 1.4;
+}
+
+.vmap-section-lead {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--color-text-secondary);
+  line-height: 1.55;
+}
+
+/* 泉ヶ丘エリア内移動のハイライト */
+.vmap-nearby-callout {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-accent-gold-bg);
+  border: 1.5px solid var(--color-accent-gold);
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--color-text-primary);
+}
+
+.vmap-nearby-title {
+  font-weight: 800;
+  color: var(--color-accent-gold);
+  margin: 0 0 2px;
+}
+
+.vmap-nearby-desc {
+  margin: 0;
+}
+
+/* 乗換タイムライン */
+.vmap-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.vmap-timeline-step {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+}
+
+.vmap-timeline-step:last-child {
+  padding-bottom: 0;
+}
+
+.vmap-timeline-step::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  top: 30px;
+  bottom: 0;
+  width: 3px;
+  background-color: var(--color-border-subtle);
+}
+
+.vmap-timeline-step--nankai::before {
+  background-color: var(--color-brand-primary);
+}
+
+.vmap-timeline-step--jr::before {
+  background-color: #0369A1;
+}
+
+.vmap-timeline-step--walk::before {
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--color-accent-obi) 0px,
+    var(--color-accent-obi) 5px,
+    transparent 5px,
+    transparent 9px
+  );
+}
+
+.vmap-timeline-step:last-child::before {
+  display: none;
+}
+
+.vmap-timeline-marker {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-brand-primary);
+  color: var(--color-surface);
+  font-size: 0.82rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
+}
+
+.vmap-timeline-step--jr .vmap-timeline-marker {
+  background-color: #0369A1;
+}
+
+.vmap-timeline-step--goal .vmap-timeline-marker {
+  background-color: var(--color-accent-vermilion);
+}
+
+.vmap-timeline-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.vmap-timeline-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin-bottom: 2px;
+}
+
+.vmap-timeline-place {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--color-text-primary);
+}
+
+.vmap-timeline-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-brand-subtle);
+  color: var(--color-brand-primary);
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.vmap-timeline-pill--jr {
+  background-color: #E0F2FE;
+  color: #075985;
+}
+
+.vmap-timeline-pill--walk {
+  background-color: var(--color-accent-vermilion-subtle);
+  color: var(--color-accent-vermilion);
+}
+
+.vmap-timeline-desc {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+}
+
+/* のんびり散歩ルート */
+.vmap-walk-alt {
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-brand-subtle);
+  border: 1px dashed var(--color-brand-primary);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.vmap-walk-alt-title {
+  margin: 0 0 var(--space-1);
+  font-weight: 800;
+  color: var(--color-brand-primary);
+}
+
+.vmap-walk-alt-text {
+  margin: 0;
+  color: var(--color-text-primary);
+}
+
+/* ---------- 3会場カード＆Googleマップリンク ---------- */
+.vmap-venue-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.vmap-venue-card {
+  background-color: var(--color-surface);
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.vmap-venue-card--main {
+  border-color: var(--color-accent-vermilion);
+  background-color: var(--color-bg-washi);
+}
+
+.vmap-venue-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.vmap-venue-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--radius-full);
+  font-size: 0.74rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.vmap-venue-badge--time {
+  background-color: var(--color-brand-primary);
+  color: var(--color-surface);
+}
+
+.vmap-venue-badge--main {
+  background-color: var(--color-accent-vermilion);
+  color: var(--color-surface);
+}
+
+.vmap-venue-badge--tag {
+  background-color: var(--color-brand-subtle);
+  color: var(--color-brand-primary);
+}
+
+.vmap-venue-name {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: var(--color-text-primary);
+  line-height: 1.35;
+}
+
+.vmap-venue-sub {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--color-text-secondary);
+}
+
+.vmap-venue-info {
+  margin: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--color-text-primary);
+}
+
+.vmap-venue-highlights {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--color-text-primary);
+}
+
+.vmap-gmaps-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--color-brand-primary);
+  background-color: var(--color-brand-primary);
+  color: var(--color-surface);
+  font-family: var(--font-body);
+  font-size: 0.86rem;
+  font-weight: 800;
+  text-decoration: none;
+  transition: background-color 0.16s ease;
+}
+
+.vmap-gmaps-link:hover {
+  background-color: var(--color-brand-primary-hover);
+}
+
+.vmap-venue-card--main .vmap-gmaps-link {
+  background-color: var(--color-accent-vermilion);
+  border-color: var(--color-accent-vermilion);
+}
+
+.vmap-venue-card--main .vmap-gmaps-link:hover {
+  background-color: var(--color-accent-vermilion-hover);
+}
+
+/* ---------- 動きを減らす設定への対応 ---------- */
+body.reduce-motion .vmap-spot-pin.is-unstamped::after {
+  animation: none;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vmap-spot-pin.is-unstamped::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* ---------- 極小幅（375px以下）の微調整 ---------- */
+@media (max-width: 380px) {
+  .vmap-mode-btn,
+  .vmap-gps-btn {
+    font-size: 0.8rem;
+  }
+
+  .vmap-leaflet-host {
+    height: 320px;
+  }
+
+  .vmap-leaflet-host--wide {
+    height: 268px;
+  }
+}

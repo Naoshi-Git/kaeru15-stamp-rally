@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Base Reset, Typography, Ruby Stability, & DADS Focus Ring
+   Base Reset, Typography, Ruby Stability, & DADS Focus Ring (Zero !important)
    ========================================================================== */
 
 *, *::before, *::after {
@@ -25,6 +25,14 @@ body {
   overflow-wrap: break-word;
 }
 
+body.is-modal-open {
+  overflow: hidden;
+}
+
+[hidden] {
+  display: none;
+}
+
 img {
   max-width: 100%;
   height: auto;
@@ -32,6 +40,10 @@ img {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.nowrap {
+  white-space: nowrap;
 }
 
 .sr-only {
@@ -46,15 +58,17 @@ img {
   border: 0;
 }
 
-/* DADS Mandatory Dual Focus Indicator */
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-select:focus-visible,
-[tabindex]:focus-visible {
-  outline: 3px solid var(--focus-ring-inner) !important;
-  outline-offset: 2px !important;
-  box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 6px var(--focus-ring-outer) !important;
+/* DADS Mandatory Dual Focus Indicator (High-specificity, zero !important) */
+body button:focus-visible,
+body a:focus-visible,
+body input:focus-visible,
+body select:focus-visible,
+body summary:focus-visible,
+body label:focus-visible,
+body [tabindex]:focus-visible {
+  outline: 3px solid var(--focus-ring-inner);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 6px var(--focus-ring-outer);
 }
 
 /* Zero-CLS Furigana (Ruby) Handling:
@@ -84,15 +98,6 @@ body.furigana-off rt {
   opacity: 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
 /* App Shell */
 .app-shell {
   width: 100%;
@@ -107,13 +112,6 @@ body.furigana-off rt {
   padding-bottom: calc(var(--bottom-dock-height) + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
-}
-
-@media (max-width: 460px) {
-  .app-shell {
-    border-left: none;
-    border-right: none;
-  }
 }
 
 /* Festival Geometric Top Strip */
@@ -132,4 +130,12 @@ body.furigana-off rt {
     var(--color-surface) 52px
   );
   border-bottom: 1.5px solid var(--color-text-primary);
+}
+
+@media (max-width: 460px) {
+  .app-shell,
+  .bottom-dock {
+    border-left: none;
+    border-right: none;
+  }
 }

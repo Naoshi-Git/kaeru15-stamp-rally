@@ -1,5 +1,4 @@
-import { DEFAULT_PLAYER_NAMES, PLAYER_COLORS } from '../data/event';
-import { SPOTS, type SpotId } from '../data/spots';
+import { DEFAULT_PLAYER_NAMES, PLAYER_COLORS, SPOTS, type SpotId } from '../config/eventData';
 
 export interface StampRecord {
   stampedAt: string;
@@ -15,7 +14,7 @@ export interface RedemptionRecord {
 export interface PlayerProfile {
   id: string;
   name: string;
-  color: string;
+  colorIndex: number;
   stamps: Record<SpotId, StampRecord | null>;
   redeemed: RedemptionRecord | null;
 }
@@ -34,24 +33,24 @@ export interface RallyState {
   prizeStatus: PrizeStatusMode;
   activeTab: AppTab;
   activeMapMode: MapViewMode;
-  lastStampedSpotId: SpotId | null;
   cheerIdx: number;
 }
 
-export const STORAGE_KEY = 'kaeru15_stamp_rally_v3';
-const LEGACY_KEY = 'kaeru_matsuri_15_v2_multi';
+export const STORAGE_KEY = 'kaeru15_stamp_rally_v4';
 const IDB_NAME = 'KaeruMatsuri15DB';
 const IDB_STORE = 'appStateStore';
+const IDB_TIMEOUT_MS = 600;
 
 export function createBlankStamps(): Record<SpotId, StampRecord | null> {
-  return { ennichi: null, shinsa: null, booth: null, kitchen: null };
+  return { ennichi: null, stage: null, yosakoi: null, kitchen: null };
 }
 
 export function createNewPlayer(index: number, customName?: string): PlayerProfile {
+  const safeIndex = Math.max(0, index);
   return {
-    id: `p_${Date.now()}_${index}_${Math.floor(Math.random() * 1000)}`,
-    name: customName || DEFAULT_PLAYER_NAMES[index] || `参加者${index + 1}`,
-    color: PLAYER_COLORS[index % PLAYER_COLORS.length],
+    id: `p_${Date.now()}_${safeIndex}_${Math.floor(Math.random() * 1000)}`,
+    name: customName || DEFAULT_PLAYER_NAMES[safeIndex] || `${safeIndex + 1}にんめ`,
+    colorIndex: safeIndex % PLAYER_COLORS.length,
     stamps: createBlankStamps(),
     redeemed: null
   };
@@ -59,7 +58,7 @@ export function createNewPlayer(index: number, customName?: string): PlayerProfi
 
 export function createInitialState(prefersReducedMotion = false): RallyState {
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     players: [createNewPlayer(0, DEFAULT_PLAYER_NAMES[0])],
     currentPlayerIndex: 0,
     furigana: true,
@@ -68,7 +67,6 @@ export function createInitialState(prefersReducedMotion = false): RallyState {
     prizeStatus: 'first10',
     activeTab: 'rally',
     activeMapMode: 'park',
-    lastStampedSpotId: null,
     cheerIdx: 0
   };
 }
@@ -88,9 +86,17 @@ export function countPlayerStamps(player: PlayerProfile): number {
   return SPOTS.reduce((acc, sp) => acc + (player.stamps[sp.id] ? 1 : 0), 0);
 }
 
+export function getStampedSpotIdSet(player: PlayerProfile): ReadonlySet<SpotId> {
+  const set = new Set<SpotId>();
+  for (const sp of SPOTS) {
+    if (player.stamps[sp.id]) set.add(sp.id);
+  }
+  return set;
+}
+
 export function serializeState(state: RallyState): string {
   return JSON.stringify({
-    schemaVersion: 3,
+    schemaVersion: 4,
     players: state.players,
     currentPlayerIndex: state.currentPlayerIndex,
     furigana: state.furigana,
@@ -108,6 +114,7 @@ export function hydrateState(state: RallyState, parsed: unknown): void {
     state.players = data.players.slice(0, 5).map((rawPlayer, idx) => {
       const p = (rawPlayer && typeof rawPlayer === 'object' ? rawPlayer : {}) as Record<string, unknown>;
       const cleanStamps = createBlankStamps();
+
       if (p.stamps && typeof p.stamps === 'object') {
         const rawStamps = p.stamps as Record<string, unknown>;
         for (const sp of SPOTS) {
@@ -132,10 +139,18 @@ export function hydrateState(state: RallyState, parsed: unknown): void {
         };
       }
 
+      const rawColorIdx =
+        typeof p.colorIndex === 'number' && Number.isInteger(p.colorIndex)
+          ? Math.abs(p.colorIndex) % PLAYER_COLORS.length
+          : idx % PLAYER_COLORS.length;
+
       return {
         id: typeof p.id === 'string' ? p.id : `p_restored_${idx}`,
-        name: typeof p.name === 'string' && p.name.trim() ? p.name.trim().slice(0, 12) : DEFAULT_PLAYER_NAMES[idx],
-        color: typeof p.color === 'string' ? p.color : PLAYER_COLORS[idx % PLAYER_COLORS.length],
+        name:
+          typeof p.name === 'string' && p.name.trim()
+            ? p.name.trim().slice(0, 12)
+            : DEFAULT_PLAYER_NAMES[idx] || `${idx + 1}にんめ`,
+        colorIndex: rawColorIdx,
         stamps: cleanStamps,
         redeemed
       };
@@ -156,10 +171,6 @@ export function hydrateState(state: RallyState, parsed: unknown): void {
     data.prizeStatus === 'ended'
   ) {
     state.prizeStatus = data.prizeStatus;
-  } else if (typeof data.prizeQuotaRemaining === 'number') {
-    if (data.prizeQuotaRemaining <= 0) state.prizeStatus = 'umaibo';
-    else if (data.prizeQuotaRemaining <= 3) state.prizeStatus = 'few_left';
-    else state.prizeStatus = 'first10';
   }
 }
 
@@ -174,12 +185,15 @@ function saveToIdb(jsonStr: string): void {
       }
     };
     req.onsuccess = () => {
+      const db = req.result;
       try {
-        const db = req.result;
         const tx = db.transaction(IDB_STORE, 'readwrite');
         tx.objectStore(IDB_STORE).put(jsonStr, STORAGE_KEY);
+        tx.oncomplete = () => db.close();
+        tx.onerror = () => db.close();
+        tx.onabort = () => db.close();
       } catch {
-        // Ignore private browsing quota errors
+        db.close();
       }
     };
   } catch {
@@ -187,34 +201,55 @@ function saveToIdb(jsonStr: string): void {
   }
 }
 
-export function loadFromIdb(callback: (raw: string | null) => void): void {
-  try {
+export function loadFromIdbAsync(): Promise<string | null> {
+  return new Promise((resolve) => {
     if (typeof window === 'undefined' || !window.indexedDB) {
-      callback(null);
+      resolve(null);
       return;
     }
-    const req = window.indexedDB.open(IDB_NAME, 1);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains(IDB_STORE)) {
-        db.createObjectStore(IDB_STORE);
-      }
+
+    let settled = false;
+    const finish = (value: string | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      resolve(value);
     };
-    req.onsuccess = () => {
-      try {
+
+    const timer = window.setTimeout(() => finish(null), IDB_TIMEOUT_MS);
+
+    try {
+      const req = window.indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
         const db = req.result;
-        const tx = db.transaction(IDB_STORE, 'readonly');
-        const getReq = tx.objectStore(IDB_STORE).get(STORAGE_KEY);
-        getReq.onsuccess = () => callback(typeof getReq.result === 'string' ? getReq.result : null);
-        getReq.onerror = () => callback(null);
-      } catch {
-        callback(null);
-      }
-    };
-    req.onerror = () => callback(null);
-  } catch {
-    callback(null);
-  }
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => {
+        const db = req.result;
+        try {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const getReq = tx.objectStore(IDB_STORE).get(STORAGE_KEY);
+          getReq.onsuccess = () => {
+            const val = typeof getReq.result === 'string' ? getReq.result : null;
+            db.close();
+            finish(val);
+          };
+          getReq.onerror = () => {
+            db.close();
+            finish(null);
+          };
+        } catch {
+          db.close();
+          finish(null);
+        }
+      };
+      req.onerror = () => finish(null);
+    } catch {
+      finish(null);
+    }
+  });
 }
 
 export function persistState(state: RallyState): void {
@@ -224,31 +259,15 @@ export function persistState(state: RallyState): void {
   } catch {
     // Ignore storage quota errors
   }
-  try {
-    if (typeof window !== 'undefined') {
-      window.name = `KAERU15:${jsonStr}`;
-    }
-  } catch {
-    // Ignore window.name restrictions
-  }
   saveToIdb(jsonStr);
 }
 
 export function loadStateSync(state: RallyState): boolean {
   let raw: string | null = null;
   try {
-    raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_KEY);
+    raw = localStorage.getItem(STORAGE_KEY);
   } catch {
     raw = null;
-  }
-  if (!raw && typeof window !== 'undefined') {
-    try {
-      if (window.name && window.name.startsWith('KAERU15:')) {
-        raw = window.name.slice('KAERU15:'.length);
-      }
-    } catch {
-      raw = null;
-    }
   }
   if (raw) {
     try {
@@ -259,6 +278,18 @@ export function loadStateSync(state: RallyState): boolean {
     }
   }
   return false;
+}
+
+export async function initializePersistedState(state: RallyState): Promise<boolean> {
+  if (loadStateSync(state)) return true;
+  const idbRaw = await loadFromIdbAsync();
+  if (!idbRaw) return false;
+  try {
+    hydrateState(state, JSON.parse(idbRaw));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function stampSpot(
@@ -273,7 +304,6 @@ export function stampSpot(
       stampedAt: new Date().toISOString(),
       via
     };
-    state.lastStampedSpotId = spotId;
     persistState(state);
   }
   return {
@@ -281,6 +311,21 @@ export function stampSpot(
     totalCount: countPlayerStamps(player),
     player
   };
+}
+
+export function stampAllSiblingsForSpot(state: RallyState, spotId: SpotId): number {
+  const nowIso = new Date().toISOString();
+  let updated = 0;
+  for (const p of state.players) {
+    if (!p.stamps[spotId]) {
+      p.stamps[spotId] = { stampedAt: nowIso, via: 'family' };
+      updated += 1;
+    }
+  }
+  if (updated > 0) {
+    persistState(state);
+  }
+  return updated;
 }
 
 export function redeemCurrentPlayer(state: RallyState): RedemptionRecord | null {

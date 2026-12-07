@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kaeru15-rally-v1';
+const CACHE_NAME = 'kaeru15-rally-v2';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -11,20 +11,32 @@ const CORE_ASSETS = [
   './assets/frog-award.webp',
   './assets/daisen-park-cg.webp',
   './assets/celebration-bg.webp',
-  './icons/icon-192.png'
+  './icons/icon-192.png',
+  './images/stamps/stamp-ennichi.png',
+  './images/stamps/stamp-stage.png',
+  './images/stamps/stamp-yosakoi.png',
+  './images/stamps/stamp-kitchen.png'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
+    caches
+      .open(CACHE_NAME)
+      .then((cache) =>
+        Promise.allSettled(CORE_ASSETS.map((asset) => cache.add(asset)))
+      )
+      .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      )
+      .then(() => self.clients.claim())
   );
 });
 

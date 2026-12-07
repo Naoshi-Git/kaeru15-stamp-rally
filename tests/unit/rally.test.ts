@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { resolveSpotFromInput, SPOTS } from '../../src/data/spots';
+import { resolveSpotFromInput, SPOTS } from '../../src/config/eventData';
 import {
   countPlayerStamps,
   createInitialState,
@@ -11,20 +11,33 @@ import {
   redeemCurrentPlayer,
   serializeState,
   stampSpot
-} from '../../src/store/rallyStore';
+} from '../../src/state/store';
 
-describe('Spot resolution (QR token, passcode, URL query)', () => {
-  it('resolves all 4 spots by passcode, token, and URL param', () => {
+describe('Spot resolution (QR token, passcode, URL query, legacy aliases)', () => {
+  it('resolves all 4 spots by passcode, token, URL param, and legacy IDs', () => {
     expect(resolveSpotFromInput('2801')?.id).toBe('ennichi');
-    expect(resolveSpotFromInput('KAERU-SPOT-2')?.id).toBe('shinsa');
-    expect(resolveSpotFromInput('https://naoshi-git.github.io/kaeru15-stamp-rally/?spot=booth')?.id).toBe('booth');
+    expect(resolveSpotFromInput('KAERU-SPOT-2')?.id).toBe('stage');
+    expect(resolveSpotFromInput('https://naoshi-git.github.io/kaeru15-stamp-rally/?spot=yosakoi')?.id).toBe('yosakoi');
     expect(resolveSpotFromInput('#spot=kitchen')?.id).toBe('kitchen');
+    // Legacy QR ID aliases remain supported
+    expect(resolveSpotFromInput('?spot=shinsa')?.id).toBe('stage');
+    expect(resolveSpotFromInput('?spot=booth')?.id).toBe('yosakoi');
     expect(resolveSpotFromInput('9999')).toBeNull();
     expect(resolveSpotFromInput('')).toBeNull();
   });
+
+  it('defines distinct transparent PNG stamp visuals for all 4 spots', () => {
+    const paths = new Set(SPOTS.map((s) => s.stampVisual.imagePath));
+    expect(paths.size).toBe(4);
+    for (const spot of SPOTS) {
+      expect(spot.stampVisual.imagePath).toMatch(/^images\/stamps\/stamp-[a-z]+\.png$/);
+      const diskPath = path.resolve(process.cwd(), 'public', spot.stampVisual.imagePath);
+      expect(fs.existsSync(diskPath), `Missing stamp PNG: ${diskPath}`).toBe(true);
+    }
+  });
 });
 
-describe('RallyStore state, multi-player, and redemption', () => {
+describe('Store state, multi-player, and redemption', () => {
   it('prevents duplicate stamping and unlocks redemption only at 4/4', () => {
     const state = createInitialState(true);
     expect(countPlayerStamps(getCurrentPlayer(state))).toBe(0);
@@ -38,8 +51,8 @@ describe('RallyStore state, multi-player, and redemption', () => {
     expect(dup.newlyStamped).toBe(false);
     expect(dup.totalCount).toBe(1);
 
-    stampSpot(state, 'shinsa', 'code');
-    stampSpot(state, 'booth', 'qr');
+    stampSpot(state, 'stage', 'code');
+    stampSpot(state, 'yosakoi', 'qr');
     expect(redeemCurrentPlayer(state)).toBeNull();
 
     const fourth = stampSpot(state, 'kitchen', 'qr');
@@ -51,7 +64,7 @@ describe('RallyStore state, multi-player, and redemption', () => {
     expect(voucher?.prizeType).toBe('first10');
   });
 
-  it('isolates progress across sibling profiles and migrates legacy v2 state', () => {
+  it('isolates progress across sibling profiles and restores cleanly', () => {
     const state = createInitialState(true);
     stampSpot(state, 'ennichi', 'qr');
     state.players.push(createNewPlayer(1, 'ふたりめ'));
@@ -64,21 +77,11 @@ describe('RallyStore state, multi-player, and redemption', () => {
     expect(restored.players).toHaveLength(2);
     expect(countPlayerStamps(restored.players[0])).toBe(1);
     expect(countPlayerStamps(restored.players[1])).toBe(0);
-
-    // Legacy v2 migration (prizeQuotaRemaining -> prizeStatus)
-    const legacy = createInitialState(true);
-    hydrateState(legacy, {
-      players: [{ id: 'p1', name: 'たろう', stamps: { ennichi: { stampedAt: '2027-02-28T01:00:00Z' } } }],
-      prizeQuotaRemaining: 0
-    });
-    expect(legacy.prizeStatus).toBe('umaibo');
-    expect(legacy.players[0].name).toBe('たろう');
-    expect(countPlayerStamps(legacy.players[0])).toBe(1);
   });
 });
 
-describe('Visitor-facing copy hygiene (Zero Dev jargon / dummy URLs)', () => {
-  it('contains no Dev-only wording or example domains in index.html', () => {
+describe('Code quality & visitor-facing copy hygiene', () => {
+  it('contains no Dev-only wording, overly stiff jargon, or inline styles in index.html', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf-8');
     const forbidden = [
       'IndexedDB',
@@ -89,10 +92,22 @@ describe('Visitor-facing copy hygiene (Zero Dev jargon / dummy URLs)', () => {
       'matsuri-fes.example',
       'TODO',
       'FIXME',
-      'デバッグ'
+      'デバッグ',
+      '巡回スタンプ台帳',
+      '景品引換証'
     ];
     for (const term of forbidden) {
-      expect(html, `Unexpected dev term found in index.html: ${term}`).not.toContain(term);
+      expect(html, `Unexpected term found in index.html: ${term}`).not.toContain(term);
+    }
+    expect(html).not.toMatch(/\sstyle="/);
+  });
+
+  it('uses zero !important overrides across custom stylesheets', () => {
+    const stylesDir = path.resolve(process.cwd(), 'src/styles');
+    for (const file of fs.readdirSync(stylesDir)) {
+      if (!file.endsWith('.css')) continue;
+      const css = fs.readFileSync(path.join(stylesDir, file), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '');
+      expect(css, `Found !important in ${file}`).not.toContain('!important');
     }
   });
 });

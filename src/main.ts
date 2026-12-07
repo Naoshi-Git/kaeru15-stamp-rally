@@ -1,38 +1,83 @@
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/components.css';
+import './styles/map.css';
+import './styles/animations.css';
 
-import { CHEER_MESSAGES, DEFAULT_PLAYER_NAMES, EVENT_INFO } from './data/event';
-import { getSpotById, resolveSpotFromInput, SPOTS, type SpotId } from './data/spots';
+import {
+  canAnimate,
+  escapeHtml,
+  formatTimeHM,
+  launchRichConfetti,
+  playStampCardAnimation,
+  playStampSound,
+  triggerCompleteCardShimmer,
+  triggerHaptic
+} from './components/celebration';
+import { createStampVisualElement, getMascotAssetForProgress } from './components/stampVisual';
+import { createVenueMapController, type VenueMapController } from './components/venueMap';
+import {
+  CHEER_MESSAGES,
+  DEFAULT_PLAYER_NAMES,
+  EVENT_INFO,
+  getSpotById,
+  getStaffPasscodes,
+  resolveSpotFromInput,
+  SPOTS,
+  type HighlightItem,
+  type SpotId
+} from './config/eventData';
 import { createScannerController } from './features/scanner';
-import { buildKaeruStampSvg, getMascotAssetForProgress } from './features/stamps';
-import { buildCityVenuesMapSvg, buildDaisenParkMapSvg } from './features/venueMap';
 import {
   countPlayerStamps,
   createBlankStamps,
   createInitialState,
   createNewPlayer,
   getCurrentPlayer,
-  hydrateState,
-  loadFromIdb,
-  loadStateSync,
+  getStampedSpotIdSet,
+  initializePersistedState,
   persistState,
   redeemCurrentPlayer,
+  stampAllSiblingsForSpot,
   stampSpot,
   type AppTab,
   type PrizeStatusMode,
   type StampRecord
-} from './store/rallyStore';
-import { escapeHtml, formatTimeHM, launchConfetti, playStampChime } from './utils/effects';
+} from './state/store';
 
-const STAFF_PASSCODES = ['0228', 'kaeru15'];
+const MODAL_IDS = [
+  'scannerModal',
+  'spotModal',
+  'playersModal',
+  'settingsModal',
+  'staffAuthModal',
+  'staffModal'
+] as const;
+
+type ModalId = (typeof MODAL_IDS)[number];
+
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
 const prefersReducedMotion =
   typeof window !== 'undefined' &&
   Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
 const state = createInitialState(prefersReducedMotion);
+const venueMap: VenueMapController = createVenueMapController();
+
+let daisenMapMounted = false;
+let accessMapMounted = false;
+let activeModalId: ModalId | null = null;
+let lastTriggerEl: HTMLElement | null = null;
 let toastTimer: number | null = null;
+let nameSaveTimer: number | null = null;
+let pendingDeleteIdx: number | null = null;
+let pendingDeleteTimer: number | null = null;
+
+function isMotionAllowed(): boolean {
+  return canAnimate(state.motionEnabled);
+}
 
 function showToast(msg: string): void {
   const bar = document.getElementById('toastBar');
@@ -40,16 +85,157 @@ function showToast(msg: string): void {
   bar.textContent = msg;
   bar.classList.add('is-visible');
   if (toastTimer !== null) window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => bar.classList.remove('is-visible'), 3200);
+  toastTimer = window.setTimeout(() => bar.classList.remove('is-visible'), 3400);
 }
 
-function closeModal(id: string): void {
+/* --- Modal Manager with Focus Trap, Return Focus & Scroll Lock --- */
+function openModal(id: ModalId): void {
+  if (activeModalId && activeModalId !== id) {
+    closeModal(activeModalId, false);
+  }
+  const modal = document.getElementById(id);
+  if (!modal) return;
+
+  if (!lastTriggerEl && document.activeElement instanceof HTMLElement) {
+    lastTriggerEl = document.activeElement;
+  }
+
+  modal.classList.add('is-open');
+  activeModalId = id;
+  document.body.classList.add('is-modal-open');
+
+  requestAnimationFrame(() => {
+    const focusables = modal.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
+    if (focusables.length > 0) {
+      focusables[0].focus();
+    }
+  });
+}
+
+function closeModal(id: ModalId, restoreFocus = true): void {
+  const modal = document.getElementById(id);
+  if (!modal || !modal.classList.contains('is-open')) return;
+
   if (id === 'scannerModal') scanner.stop();
-  document.getElementById(id)?.classList.remove('is-open');
+  modal.classList.remove('is-open');
+
+  if (activeModalId === id) {
+    activeModalId = null;
+  }
+
+  const anyOpen = MODAL_IDS.some((mid) =>
+    document.getElementById(mid)?.classList.contains('is-open')
+  );
+  if (!anyOpen) {
+    document.body.classList.remove('is-modal-open');
+    if (restoreFocus && lastTriggerEl) {
+      lastTriggerEl.focus();
+      lastTriggerEl = null;
+    }
+  }
+}
+
+function handleModalFocusTrap(e: KeyboardEvent): void {
+  if (!activeModalId) return;
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    closeModal(activeModalId);
+    return;
+  }
+  if (e.key !== 'Tab') return;
+
+  const modal = document.getElementById(activeModalId);
+  if (!modal) return;
+  const focusables = Array.from(modal.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) => el.offsetParent !== null
+  );
+  if (focusables.length === 0) return;
+
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
+/* --- Static SSOT Content Hydration (Runs Once) --- */
+function getHighlightIconSvg(id: HighlightItem['id']): string {
+  if (id === 'booth') {
+    return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#C9171E" stroke-width="2.2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>';
+  }
+  if (id === 'soodori') {
+    return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2D4B22" stroke-width="2.2"><circle cx="12" cy="8" r="5"/><path d="M3 21v-2a7 7 0 0 1 14 0v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+  }
+  return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8C331E" stroke-width="2.2"><rect x="3" y="11" width="18" height="10" rx="1"/><path d="M12 3l9 8H3l9-8z"/></svg>';
+}
+
+function renderStaticEventData(): void {
+  const badge = document.getElementById('secretEditionBadge');
+  if (badge) badge.textContent = EVENT_INFO.dateBadge;
+
+  const title = document.getElementById('siteTitle');
+  if (title) title.innerHTML = EVENT_INFO.nameRubyHtml;
+
+  const footerText = document.getElementById('footerOrganizerText');
+  if (footerText) {
+    footerText.textContent = `しゅさい：${EVENT_INFO.organizer}（${EVENT_INFO.admission}）`;
+  }
+
+  const snsCard = document.getElementById('snsLinkCard') as HTMLAnchorElement | null;
+  const snsTitle = document.getElementById('snsTitleText');
+  if (snsCard) snsCard.href = EVENT_INFO.instagramUrl;
+  if (snsTitle) snsTitle.textContent = `こうしきInstagram ${EVENT_INFO.instagramHandle}`;
+
+  const highlightsHost = document.getElementById('highlightsList');
+  if (highlightsHost) {
+    highlightsHost.innerHTML = EVENT_INFO.highlights
+      .map(
+        (item) => `
+        <div class="fun-item">
+          <div class="fun-icon" aria-hidden="true">${getHighlightIconSvg(item.id)}</div>
+          <div>
+            <h3 class="fun-title has-ruby">${item.titleHtml}</h3>
+            <p class="fun-desc has-ruby">${item.descHtml}</p>
+          </div>
+        </div>`
+      )
+      .join('');
+  }
+
+  const prizeGuide = document.getElementById('prizeGuideBody');
+  if (prizeGuide) {
+    prizeGuide.innerHTML = `
+      <div class="prize-tier-list">
+        <div class="prize-tier-item">
+          <span class="prize-tier-badge is-highlight">はやいもの勝ち ${EVENT_INFO.prize.firstLimit}にん</span>
+          <div class="prize-tier-text">${EVENT_INFO.prize.firstPrizeName}</div>
+        </div>
+        <div class="prize-tier-item">
+          <span class="prize-tier-badge">${EVENT_INFO.prize.firstLimit + 1}にんめ〜</span>
+          <div class="prize-tier-text">${EVENT_INFO.prize.secondPrizeName}（なくなりしだい おわり）</div>
+        </div>
+      </div>
+      <p class="prize-note">
+        もらえるばしょ：大仙公園 <strong>${EVENT_INFO.prize.redemptionPlace}</strong><br>
+        ※ひとり 1かいまで。かぞく・きょうだいのぶんは、みぎうえの「だれが あそぶ？」から きりかえて みせてね。
+      </p>`;
+  }
+}
+
+/* --- Incremental View Renderers --- */
+function syncMotionClass(): void {
+  document.body.classList.toggle('reduce-motion', !isMotionAllowed());
 }
 
 function renderHeader(): void {
+  syncMotionClass();
   document.body.classList.toggle('furigana-off', !state.furigana);
+
   const fBtn = document.getElementById('btnToggleFurigana');
   const fLbl = document.getElementById('furiganaBtnLabel');
   if (fBtn) fBtn.setAttribute('aria-pressed', String(state.furigana));
@@ -59,7 +245,7 @@ function renderHeader(): void {
   const nameEl = document.getElementById('headerPlayerName');
   const avatarEl = document.getElementById('headerPlayerAvatar') as HTMLImageElement | null;
   if (nameEl) nameEl.textContent = player.name;
-  if (avatarEl) avatarEl.style.backgroundColor = player.color;
+  if (avatarEl) avatarEl.dataset.colorIdx = String(player.colorIndex);
 
   const motionLbl = document.getElementById('labelMotionState');
   const soundLbl = document.getElementById('labelSoundState');
@@ -73,63 +259,69 @@ function renderNavigationAndCta(): void {
   const isComplete = count >= SPOTS.length;
 
   document.querySelectorAll<HTMLButtonElement>('.nav-item-btn').forEach((btn) => {
-    btn.setAttribute('aria-selected', String(btn.getAttribute('data-tab') === state.activeTab));
+    btn.setAttribute('aria-selected', String(btn.dataset.tab === state.activeTab));
   });
 
-  (['rally', 'map', 'voucher'] as AppTab[]).forEach((t) => {
-    document.getElementById(`panel-${t}`)?.classList.toggle('is-active', state.activeTab === t);
+  (['rally', 'map', 'voucher'] as AppTab[]).forEach((tab) => {
+    document.getElementById(`panel-${tab}`)?.classList.toggle('is-active', state.activeTab === tab);
   });
 
   const navBadge = document.getElementById('navVoucherBadge');
   if (navBadge) {
-    navBadge.style.display = isComplete && !player.redeemed ? 'inline-flex' : 'none';
+    const showBadge = isComplete && !player.redeemed;
+    navBadge.hidden = !showBadge;
+    navBadge.classList.toggle('is-pulsing', showBadge);
   }
 
   const ctaBtn = document.getElementById('btnPrimaryCta');
   const ctaLabel = document.getElementById('primaryCtaLabel');
   if (ctaBtn && ctaLabel) {
-    if (isComplete && !player.redeemed && state.activeTab !== 'voucher') {
-      ctaLabel.textContent = '景品引換証をひらく';
-      ctaBtn.className = 'dads-btn dads-btn-primary';
-    } else {
-      ctaLabel.textContent = 'QRコードをよみとる';
-      ctaBtn.className = 'dads-btn dads-btn-vermilion';
-    }
+    const goVoucher = isComplete && !player.redeemed && state.activeTab !== 'voucher';
+    ctaLabel.textContent = goVoucher ? 'ごほうびを もらう！' : 'QRコードを よみとる';
+    ctaBtn.classList.toggle('dads-btn-primary', goVoucher);
+    ctaBtn.classList.toggle('dads-btn-vermilion', !goVoucher);
   }
 }
 
-function renderHeroProgress(): void {
+function renderHeroProgress(highlightNewSegment = false): void {
   const player = getCurrentPlayer(state);
   const count = countPlayerStamps(player);
   const safeName = escapeHtml(player.name);
+  const animateAllowed = isMotionAllowed();
 
   const img = document.getElementById('mascotDisplayImg') as HTMLImageElement | null;
   if (img) {
-    const src = getMascotAssetForProgress(count, state.motionEnabled);
+    const src = getMascotAssetForProgress(count, animateAllowed);
     if (img.getAttribute('src') !== src) img.setAttribute('src', src);
   }
 
   const countEl = document.getElementById('stampCountText');
   if (countEl) countEl.textContent = String(count);
 
-  document.querySelectorAll('#progressSegments .progress-seg').forEach((seg, idx) => {
-    seg.classList.toggle('is-filled', idx < count);
+  document.querySelectorAll<HTMLElement>('#progressSegments .progress-seg').forEach((seg, idx) => {
+    const filled = idx < count;
+    seg.classList.toggle('is-filled', filled);
+    if (highlightNewSegment && idx === count - 1 && animateAllowed) {
+      seg.classList.remove('is-just-filled');
+      requestAnimationFrame(() => seg.classList.add('is-just-filled'));
+    }
   });
 
   const speech = document.getElementById('mascotSpeechText');
   if (speech) {
     if (player.redeemed) {
-      speech.innerHTML = `<strong>${safeName}</strong>、景品ゲットおめでとうケロ！最後の総踊りも楽しもう！`;
+      speech.innerHTML = `<strong>${safeName}</strong>、ごほうび ゲット おめでとうケロ！さいごの <ruby>総<rt>そう</rt></ruby><ruby>踊<rt>おど</rt></ruby>りも たのしもう！`;
     } else if (count === 0) {
-      speech.innerHTML = `<strong>${safeName}</strong>、4つのスポットはどこからスタートしてもOKケロ！`;
+      speech.innerHTML = `<strong>${safeName}</strong>、4つの スポットは どこから スタートしても OKケロ！`;
     } else if (count === 1) {
-      speech.innerHTML = `やったね<strong>${safeName}</strong>！1つ目ゲットケロ！あと3ヶ所まわろう！`;
+      speech.innerHTML = `やったね <strong>${safeName}</strong>！1つ め ゲットケロ！あと 3つ さがそう！`;
     } else if (count === 2) {
-      speech.innerHTML = 'ナイス！半分あつまったケロ！縁日やキッチンカーも楽しんでね！';
+      speech.innerHTML = `ナイス！はんぶん あつまったケロ！<ruby>縁<rt>えん</rt></ruby><ruby>日<rt>にち</rt></ruby>や キッチンカーも たのしんでね！`;
     } else if (count === 3) {
-      speech.innerHTML = '<strong>リーチ！あと1つ</strong>でコンプリートケロ！景品までもう少し！';
+      speech.innerHTML = '<strong>リーチ！あと 1つ</strong>で コンプリートケロ！ごほうびまで もうすこし！';
     } else {
-      speech.innerHTML = '<strong>4つコンプリートおめでとうケロ！</strong>よさこいブースで引換証を見せてね！';
+      speech.innerHTML =
+        '<strong>4つ ぜんぶ あつめたよ！おめでとうケロ！</strong>よさこいブースで チケットを みせてね！';
     }
   }
 
@@ -137,17 +329,17 @@ function renderHeroProgress(): void {
   const stripText = document.getElementById('prizeStripText');
   if (badge && stripText) {
     if (state.prizeStatus === 'first10') {
-      badge.textContent = '先着10名';
-      stripText.innerHTML = 'お菓子詰め合わせ／<span style="white-space:nowrap;">うまい棒2本！</span>';
+      badge.textContent = 'ごほうび あり！';
+      stripText.innerHTML = 'はやいもの勝ち10にん おかし／<span class="nowrap">うまいぼう2ほん！</span>';
     } else if (state.prizeStatus === 'few_left') {
-      badge.textContent = '残りわずか';
-      stripText.innerHTML = '先着まもなく終了・以降<span style="white-space:nowrap;">うまい棒2本！</span>';
+      badge.textContent = 'のこりわずか';
+      stripText.innerHTML = 'おかしセット まもなく終了・<span class="nowrap">うまいぼう2ほん！</span>';
     } else if (state.prizeStatus === 'umaibo') {
-      badge.textContent = '参加賞配布中';
-      stripText.textContent = '4つ集めると「うまい棒2本」プレゼント！';
+      badge.textContent = 'ごほうび あり！';
+      stripText.textContent = '4つ あつめると「うまいぼう 2ほん」プレゼント！';
     } else {
-      badge.textContent = '配布終了';
-      stripText.textContent = '景品配布は終了・記念スタンプ集め開催中！';
+      badge.textContent = 'おわりました';
+      stripText.textContent = 'ごほうびは おわりました・きねんスタンプ かいさい中！';
     }
   }
 
@@ -155,113 +347,189 @@ function renderHeroProgress(): void {
   if (celSlot) {
     if (count >= SPOTS.length) {
       const base = import.meta.env.BASE_URL || './';
-      celSlot.style.display = 'block';
+      celSlot.hidden = false;
       celSlot.innerHTML = `
-        <div class="celebration-banner" style="background-image:url('${base}assets/celebration-bg.webp');">
+        <div class="celebration-banner">
+          <img class="celebration-bg-img" src="${base}assets/celebration-bg.webp" alt="" aria-hidden="true">
           <div class="celebration-inner">
-            <img src="${base}assets/frog-award.webp" alt="" width="62" height="62" style="flex-shrink:0;">
-            <div style="min-width:0; flex:1;">
-              <div style="font-family:var(--font-heading); font-size:0.98rem; font-weight:900; color:var(--color-accent-vermilion);">
-                ${player.redeemed ? 'コンプリート＆引換済み！' : '4スポット完全制覇おめでとう！'}
+            <img class="celebration-frog" src="${base}assets/frog-award.webp" alt="" width="62" height="62">
+            <div class="celebration-copy">
+              <div class="celebration-title">
+                ${player.redeemed ? 'コンプリート＆ごほうび ゲット！' : '4つ ぜんぶ あつめたよ！おめでとう！'}
               </div>
-              <div style="font-size:0.8rem; font-weight:700; margin-top:2px;">
-                ${player.redeemed ? 'ご参加ありがとうございました！' : 'よさこいブースで引換証を見せて景品をもらおう！'}
+              <div class="celebration-sub">
+                ${player.redeemed ? 'あそんでくれて ありがとう！' : 'よさこいブースで ごほうびチケットを みせてね！'}
               </div>
             </div>
           </div>
         </div>`;
     } else {
-      celSlot.style.display = 'none';
+      celSlot.hidden = true;
       celSlot.innerHTML = '';
     }
   }
 }
 
-function renderStampGrid(): void {
+function renderStampGrid(justStampedSpotId?: SpotId): void {
   const player = getCurrentPlayer(state);
   const grid = document.getElementById('stampGrid');
   if (!grid) return;
 
-  grid.innerHTML = SPOTS.map((sp) => {
+  const animateAllowed = isMotionAllowed();
+  const fragment = document.createDocumentFragment();
+
+  for (const sp of SPOTS) {
     const rec = player.stamps[sp.id];
     const isStamped = Boolean(rec);
-    const animateThis = isStamped && state.lastStampedSpotId === sp.id && state.motionEnabled;
+    const animateThis = isStamped && justStampedSpotId === sp.id && animateAllowed;
 
-    return `
-      <button type="button" class="stamp-cell${isStamped ? ' is-stamped' : ''}" data-spot-card="${sp.id}">
-        <div class="cell-top">
-          <span class="spot-num-pill">SPOT ${sp.num}</span>
-          <span class="spot-status-tag">${isStamped ? 'GET!' : '未'}</span>
-        </div>
-        <div class="seal-stage">
-          ${
-            isStamped
-              ? buildKaeruStampSvg(sp, animateThis)
-              : `<div class="uncollected-box">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
-                    <rect x="3" y="14" width="7" height="7"/><path d="M14 14h7v7h-7z"/>
-                  </svg>
-                  <span class="uncollected-text">QRをよむ</span>
-                </div>`
-          }
-        </div>
-        <div class="cell-bottom">
-          <span class="spot-name has-ruby">${sp.nameHtml}</span>
-          <span class="cell-arrow" aria-hidden="true">▶</span>
-        </div>
-      </button>`;
-  }).join('');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `stamp-cell${isStamped ? ' is-stamped' : ''}`;
+    btn.dataset.spotCard = sp.id;
 
-  state.lastStampedSpotId = null;
+    const cellTop = document.createElement('div');
+    cellTop.className = 'cell-top';
+    cellTop.innerHTML = `
+      <span class="spot-num-pill">SPOT ${sp.num}</span>
+      <span class="spot-status-tag">${isStamped ? 'ゲット！' : 'まだだよ'}</span>`;
 
-  grid.querySelectorAll<HTMLButtonElement>('[data-spot-card]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const id = btn.getAttribute('data-spot-card') as SpotId | null;
-      if (id) openSpotDetailModal(id, false);
-    });
-  });
+    const stage = document.createElement('div');
+    stage.className = 'seal-stage';
+
+    if (isStamped) {
+      stage.appendChild(createStampVisualElement(sp, { size: 'card', animate: animateThis }));
+    } else {
+      stage.innerHTML = `
+        <div class="uncollected-box">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <span class="uncollected-text">ヒントをみる</span>
+        </div>`;
+    }
+
+    const cellBottom = document.createElement('div');
+    cellBottom.className = 'cell-bottom';
+    cellBottom.innerHTML = `
+      <span class="spot-name has-ruby">${sp.nameHtml}</span>
+      <span class="cell-arrow" aria-hidden="true">▶</span>`;
+
+    btn.append(cellTop, stage, cellBottom);
+    btn.addEventListener('click', () => openSpotDetailModal(sp.id, false));
+    fragment.appendChild(btn);
+
+    if (animateThis) {
+      playStampCardAnimation(btn, animateAllowed);
+    }
+  }
+
+  grid.replaceChildren(fragment);
 }
 
-function renderMaps(): void {
-  const player = getCurrentPlayer(state);
-  const parkSlot = document.getElementById('parkMapSvgSlot');
-  const citySlot = document.getElementById('cityMapSvgSlot');
-
-  if (parkSlot) {
-    parkSlot.innerHTML = buildDaisenParkMapSvg(player.stamps);
-    parkSlot.querySelectorAll<SVGGElement>('[data-map-spot]').forEach((pin) => {
-      pin.addEventListener('click', () => {
-        const id = pin.getAttribute('data-map-spot') as SpotId | null;
-        if (id) openSpotDetailModal(id, false);
-      });
-      pin.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          const id = pin.getAttribute('data-map-spot') as SpotId | null;
-          if (id) openSpotDetailModal(id, false);
-        }
-      });
-    });
-  }
-
-  if (citySlot && !citySlot.innerHTML.trim()) {
-    citySlot.innerHTML = buildCityVenuesMapSvg();
-  }
-
-  const parkDiv = document.getElementById('parkMapContainer');
-  const cityDiv = document.getElementById('cityMapContainer');
+/* --- Venue Map Integration (Strict Contract) --- */
+function syncMapView(): void {
+  const parkContainer = document.getElementById('parkMapContainer');
+  const cityContainer = document.getElementById('cityMapContainer');
   const btnPark = document.getElementById('btnShowParkMap');
   const btnCity = document.getElementById('btnShowCityMap');
 
-  if (parkDiv && cityDiv) {
-    parkDiv.style.display = state.activeMapMode === 'park' ? 'block' : 'none';
-    cityDiv.style.display = state.activeMapMode === 'city' ? 'block' : 'none';
+  const isPark = state.activeMapMode === 'park';
+  if (parkContainer) parkContainer.hidden = !isPark;
+  if (cityContainer) cityContainer.hidden = isPark;
+  if (btnPark) btnPark.classList.toggle('is-selected', isPark);
+  if (btnCity) btnCity.classList.toggle('is-selected', !isPark);
+
+  const player = getCurrentPlayer(state);
+  const stampedSet = getStampedSpotIdSet(player);
+
+  if (daisenMapMounted) {
+    venueMap.updateDaisenStamps(stampedSet);
   }
-  if (btnPark && btnCity) {
-    btnPark.classList.toggle('is-selected', state.activeMapMode === 'park');
-    btnCity.classList.toggle('is-selected', state.activeMapMode === 'city');
+
+  if (state.activeTab !== 'map') return;
+
+  if (isPark) {
+    const daisenHost = document.getElementById('daisenMapHost');
+    if (daisenHost && !daisenMapMounted) {
+      venueMap.mountDaisenMap(daisenHost, stampedSet, {
+        onSelectSpot: (spotId) => openSpotDetailModal(spotId, false)
+      });
+      daisenMapMounted = true;
+    }
+  } else {
+    const accessHost = document.getElementById('accessMapHost');
+    if (accessHost && !accessMapMounted) {
+      venueMap.mountAccessMap(accessHost);
+      accessMapMounted = true;
+    }
   }
+
+  requestAnimationFrame(() => venueMap.invalidateSize());
+}
+
+/* --- Voucher View (With Child Accidental-Tap Prevention) --- */
+function bindHoldToRedeem(
+  chk: HTMLInputElement,
+  btn: HTMLButtonElement,
+  labelEl: HTMLElement,
+  onConfirmed: () => void
+): void {
+  const HOLD_MS = 1400;
+  let holdTimer: number | null = null;
+  let completed = false;
+
+  const resetHold = () => {
+    if (holdTimer !== null) {
+      window.clearTimeout(holdTimer);
+      holdTimer = null;
+    }
+    btn.classList.remove('is-holding');
+    if (!completed) {
+      labelEl.textContent = 'ながおし（1.5びょう）で わたしました';
+    }
+  };
+
+  chk.addEventListener('change', () => {
+    btn.disabled = !chk.checked;
+    if (!chk.checked) resetHold();
+  });
+
+  const startHold = () => {
+    if (btn.disabled || completed) return;
+    btn.classList.add('is-holding');
+    labelEl.textContent = 'そのまま ながおし中…';
+    holdTimer = window.setTimeout(() => {
+      completed = true;
+      btn.classList.remove('is-holding');
+      onConfirmed();
+    }, HOLD_MS);
+  };
+
+  btn.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    startHold();
+  });
+  btn.addEventListener('pointerup', resetHold);
+  btn.addEventListener('pointerleave', resetHold);
+  btn.addEventListener('pointercancel', resetHold);
+
+  // Accessible keyboard fallback (2-step Enter/Space confirmation)
+  let kbArmed = false;
+  btn.addEventListener('keydown', (e) => {
+    if (btn.disabled || completed) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (!kbArmed) {
+        kbArmed = true;
+        labelEl.textContent = 'もういちど おすと かんりょうします';
+      } else {
+        completed = true;
+        onConfirmed();
+      }
+    }
+  });
 }
 
 function renderVoucher(): void {
@@ -273,19 +541,20 @@ function renderVoucher(): void {
   const body = document.getElementById('voucherBodyContent');
   if (!card || !pill || !body) return;
 
+  card.classList.remove('is-complete-shimmer');
+
   if (count < SPOTS.length) {
     card.classList.add('is-locked');
-    pill.textContent = `あと${SPOTS.length - count}個`;
+    pill.textContent = `あと${SPOTS.length - count}こ`;
     body.innerHTML = `
-      <p style="margin:0 0 12px; font-size:0.9rem; font-weight:700;">
-        あと<strong>${SPOTS.length - count}つ</strong>スタンプを集めると、<strong>${safeName}</strong>さん用の景品引換証が表示されます！
+      <p class="voucher-lead">
+        あと<strong>${SPOTS.length - count}つ</strong> スタンプを あつめると、<strong>${safeName}</strong>の ごほうびチケットが ひらくよ！
       </p>
       <button type="button" id="btnVoucherBackToRally" class="dads-btn dads-btn-outline">
-        <span>スタンプ帳にもどる</span>
+        <span>スタンプちょうに もどる</span>
       </button>`;
     document.getElementById('btnVoucherBackToRally')?.addEventListener('click', () => {
-      state.activeTab = 'rally';
-      renderAll();
+      switchTab('rally');
     });
     return;
   }
@@ -293,94 +562,113 @@ function renderVoucher(): void {
   card.classList.remove('is-locked');
 
   if (player.redeemed) {
-    pill.textContent = '引換済';
+    pill.textContent = 'もらったよ！';
     const prizeLabel =
       player.redeemed.prizeType === 'umaibo'
         ? EVENT_INFO.prize.secondPrizeName
         : EVENT_INFO.prize.firstPrizeName;
     body.innerHTML = `
-      <div style="border:3px double var(--color-accent-vermilion); background:var(--color-accent-vermilion-subtle); color:var(--color-accent-vermilion); padding:14px; border-radius:8px; text-align:center;">
-        <div style="font-family:var(--font-heading); font-size:1.12rem; font-weight:900;">★ 景品引き換え済み ★</div>
-        <div style="font-size:0.86rem; font-weight:700; margin-top:4px; color:var(--color-text-primary);">
-          ${safeName} さん｜${prizeLabel}
-        </div>
-        <div class="tabular-nums" style="font-family:var(--font-mono); font-size:0.8rem; font-weight:700; margin-top:4px;">
-          受付番号：${player.redeemed.ticketNo}（${formatTimeHM(player.redeemed.redeemedAt)}）
+      <div class="voucher-redeemed-box">
+        <div class="voucher-redeemed-title">★ ごほうび ゲット！ ★</div>
+        <div class="voucher-redeemed-detail">${safeName}｜${prizeLabel}</div>
+        <div class="voucher-redeemed-ticket tabular-nums">
+          ばんごう：${player.redeemed.ticketNo}（${formatTimeHM(player.redeemed.redeemedAt)}）
         </div>
       </div>`;
     return;
   }
 
   if (state.prizeStatus === 'ended') {
-    pill.textContent = '全制覇！';
+    pill.textContent = 'コンプリート！';
     body.innerHTML = `
-      <div style="border:2px solid var(--color-brand-primary); background:var(--color-brand-subtle); padding:14px; border-radius:8px; text-align:center;">
-        <div style="font-family:var(--font-heading); font-size:1.08rem; font-weight:900; color:var(--color-brand-primary);">
-          祝・${safeName}さん 4スポット完全制覇！
-        </div>
-        <p style="margin:6px 0 0; font-size:0.84rem; font-weight:700;">
-          本日の景品配布は終了しましたが、全スポット制覇達成です！ご参加ありがとうございます！
+      <div class="voucher-ended-box">
+        <div class="voucher-ended-title">祝・${safeName} 4つ ぜんぶ あつめたよ！</div>
+        <p class="voucher-ended-desc">
+          きょうの ごほうびは おわりましたが、コンプリートおめでとう！あそんでくれて ありがとう！
         </p>
       </div>`;
     return;
   }
 
-  pill.textContent = '引換OK！';
+  pill.textContent = 'もらえるよ！';
+  if (isMotionAllowed()) {
+    requestAnimationFrame(() => card.classList.add('is-complete-shimmer'));
+  }
+
   const currentPrizeText =
     state.prizeStatus === 'umaibo'
       ? EVENT_INFO.prize.secondPrizeName
-      : `${EVENT_INFO.prize.firstPrizeName}（先着10名）／以降 ${EVENT_INFO.prize.secondPrizeName}`;
+      : `${EVENT_INFO.prize.firstPrizeName}（はやいもの勝ち${EVENT_INFO.prize.firstLimit}にん）／${EVENT_INFO.prize.firstLimit + 1}にんめ〜 ${EVENT_INFO.prize.secondPrizeName}`;
 
   body.innerHTML = `
-    <div style="display:flex; align-items:center; gap:10px; background:var(--color-bg-washi); border:1.5px solid var(--color-border-subtle); border-radius:8px; padding:10px; margin-bottom:10px;">
+    <div class="voucher-owner-banner">
       <img src="${import.meta.env.BASE_URL || './'}assets/frog-award.webp" alt="" width="44" height="44">
-      <div style="min-width:0;">
-        <div style="font-family:var(--font-heading); font-weight:900; font-size:0.95rem;">${safeName} さんの引換証</div>
-        <div style="font-size:0.8rem; font-weight:700; color:var(--color-brand-primary);">${currentPrizeText}</div>
+      <div class="voucher-owner-copy">
+        <div class="voucher-owner-name">${safeName} の ごほうびチケット</div>
+        <div class="voucher-owner-prize">${currentPrizeText}</div>
       </div>
     </div>
-    <p style="margin:0 0 6px; font-size:0.88rem; font-weight:700;">
-      <strong>${EVENT_INFO.prize.redemptionPlace}</strong>のスタッフにこの画面を見せてください。
+    <p class="voucher-instruction">
+      <strong>${EVENT_INFO.prize.redemptionPlace}</strong>の スタッフに この がめんを みせてね！
     </p>
-    <p style="margin:0; font-size:0.78rem; color:var(--color-accent-vermilion); font-weight:700;">
-      ※下のボタンはスタッフが操作します。ご自身では押さないでください。
+    <p class="voucher-caution">
+      ※したの スタッフかくにんは スタッフが おすよ。じぶんでは ひらかないでね！
     </p>
-    <div class="staff-verify-box">
-      <label class="dads-checkbox-label" for="chkStaffConfirm">
-        <input type="checkbox" id="chkStaffConfirm">
-        <span>【スタッフ確認欄】景品をお渡ししました</span>
-      </label>
-      <button type="button" id="btnCompleteRedeem" class="dads-btn dads-btn-primary" disabled style="margin-top:8px;">
-        <span>引き換えを完了する</span>
-      </button>
-    </div>`;
+    <details class="staff-verify-accordion">
+      <summary class="staff-verify-summary">スタッフのかたへ（おわたし確認）</summary>
+      <div class="staff-verify-inner">
+        <label class="dads-checkbox-label" for="chkStaffConfirm">
+          <input type="checkbox" id="chkStaffConfirm">
+          <span>【スタッフ確認】ごほうびを おわたししました</span>
+        </label>
+        <button type="button" id="btnCompleteRedeem" class="dads-btn dads-btn-primary hold-redeem-btn" disabled>
+          <span class="hold-redeem-fill" aria-hidden="true"></span>
+          <span id="holdRedeemLabel" class="hold-redeem-label">ながおし（1.5びょう）で わたしました</span>
+        </button>
+      </div>
+    </details>`;
 
   const chk = document.getElementById('chkStaffConfirm') as HTMLInputElement | null;
   const btnRedeem = document.getElementById('btnCompleteRedeem') as HTMLButtonElement | null;
-  if (chk && btnRedeem) {
-    chk.addEventListener('change', () => {
-      btnRedeem.disabled = !chk.checked;
-    });
-    btnRedeem.addEventListener('click', () => {
-      if (!chk.checked) return;
+  const holdLbl = document.getElementById('holdRedeemLabel');
+  if (chk && btnRedeem && holdLbl) {
+    bindHoldToRedeem(chk, btnRedeem, holdLbl, () => {
       const rec = redeemCurrentPlayer(state);
       if (rec) {
-        playStampChime(true, state.soundEnabled);
-        launchConfetti(65, state.motionEnabled);
-        renderAll();
-        showToast(`${player.name}さんの景品引き換えを完了しました！`);
+        playStampSound(true, state.soundEnabled);
+        triggerHaptic([35, 50, 60], isMotionAllowed());
+        launchRichConfetti('complete', isMotionAllowed());
+        renderNavigationAndCta();
+        renderHeroProgress();
+        renderVoucher();
+        showToast(`${player.name}の ごほうび ゲット！おめでとう！`);
       }
     });
   }
 }
 
-function renderAll(): void {
+function renderAllViews(justStampedSpotId?: SpotId): void {
   renderHeader();
   renderNavigationAndCta();
-  renderHeroProgress();
-  renderStampGrid();
-  renderMaps();
+  renderHeroProgress(Boolean(justStampedSpotId));
+  renderStampGrid(justStampedSpotId);
   renderVoucher();
+  syncMapView();
+}
+
+function switchTab(tab: AppTab): void {
+  state.activeTab = tab;
+  renderNavigationAndCta();
+  syncMapView();
+  window.scrollTo({ top: 0, behavior: isMotionAllowed() ? 'smooth' : 'auto' });
+}
+
+/* --- Stamping Flow & Celebrations --- */
+function triggerMascotHop(): void {
+  const img = document.getElementById('mascotDisplayImg');
+  if (!img || !isMotionAllowed()) return;
+  img.classList.remove('is-popping');
+  requestAnimationFrame(() => img.classList.add('is-popping'));
 }
 
 function awardStamp(spotId: SpotId, via: StampRecord['via']): void {
@@ -388,18 +676,33 @@ function awardStamp(spotId: SpotId, via: StampRecord['via']): void {
   if (!spot) return;
 
   const { newlyStamped, totalCount, player } = stampSpot(state, spot.id, via);
-  renderAll();
+  const animateAllowed = isMotionAllowed();
 
   if (newlyStamped) {
-    playStampChime(totalCount >= SPOTS.length, state.soundEnabled);
-    launchConfetti(totalCount >= SPOTS.length ? 75 : 40, state.motionEnabled);
+    const isComplete = totalCount >= SPOTS.length;
+    renderAllViews(spot.id);
+    triggerMascotHop();
+    playStampSound(isComplete, state.soundEnabled);
+    triggerHaptic(isComplete ? [40, 50, 70] : 35, animateAllowed);
+    launchRichConfetti(isComplete ? 'complete' : 'stamp', animateAllowed);
+
+    if (isComplete) {
+      triggerCompleteCardShimmer(document.getElementById('stampGrid'), animateAllowed);
+    }
+
+    showToast(
+      isComplete
+        ? `やったー！${player.name}が 4つ ぜんぶ あつめたよ！`
+        : `${player.name}に「${spot.shortName}」スタンプを おしたよ！（${totalCount}/4）`
+    );
     openSpotDetailModal(spot.id, true);
   } else {
-    showToast(`${player.name}さんは「${spot.shortName}」を押印済みです！`);
+    showToast(`${player.name}は「${spot.shortName}」を ゲットずみだよ！`);
     openSpotDetailModal(spot.id, false);
   }
 }
 
+/* --- Spot Detail Modal --- */
 function openSpotDetailModal(spotId: SpotId, justStamped: boolean): void {
   const spot = getSpotById(spotId);
   if (!spot) return;
@@ -408,102 +711,145 @@ function openSpotDetailModal(spotId: SpotId, justStamped: boolean): void {
   const isStamped = Boolean(rec);
   const count = countPlayerStamps(player);
 
-  const modal = document.getElementById('spotModal');
   const title = document.getElementById('spotModalTitle');
   const body = document.getElementById('spotModalBody');
-  if (!modal || !title || !body) return;
+  if (!title || !body) return;
 
   title.textContent = `SPOT ${spot.num}｜${spot.shortName}`;
+  body.replaceChildren();
 
-  let html = '';
   if (justStamped) {
-    html += `
-      <div style="background:var(--color-accent-vermilion-subtle); border:2px solid var(--color-accent-vermilion); border-radius:8px; padding:10px; margin-bottom:12px; text-align:center;">
-        <div style="font-family:var(--font-heading); font-weight:900; color:var(--color-accent-vermilion); font-size:0.98rem;">
-          ${escapeHtml(player.name)}さんにスタンプを押しました！（${count} / 4）
-        </div>
-      </div>`;
+    const congrats = document.createElement('div');
+    congrats.className = 'spot-modal-congrats';
+    congrats.textContent = `${player.name}に スタンプを おしたよ！（${count} / ${SPOTS.length}）`;
+    body.appendChild(congrats);
   }
 
   if (isStamped && rec) {
-    html += `
-      <div style="display:flex; flex-direction:column; align-items:center; padding:12px; background:var(--color-bg-washi); border:2px solid var(--color-border-strong); border-radius:8px; margin-bottom:12px;">
-        ${buildKaeruStampSvg(spot, justStamped && state.motionEnabled)}
-        <div class="tabular-nums" style="margin-top:6px; font-family:var(--font-mono); font-size:0.8rem; font-weight:700; color:var(--color-brand-primary);">
-          ${formatTimeHM(rec.stampedAt)} 押印済み
-        </div>
-      </div>`;
+    const stampBox = document.createElement('div');
+    stampBox.className = 'spot-modal-stamp-box';
+    stampBox.appendChild(
+      createStampVisualElement(spot, {
+        size: 'modal',
+        animate: justStamped && isMotionAllowed()
+      })
+    );
+    const timeEl = document.createElement('div');
+    timeEl.className = 'spot-modal-time tabular-nums';
+    timeEl.textContent = `${formatTimeHM(rec.stampedAt)} ゲットずみ！`;
+    stampBox.appendChild(timeEl);
+    body.appendChild(stampBox);
 
     const unstampedOthers = state.players.filter((p) => !p.stamps[spot.id]);
     if (unstampedOthers.length > 0) {
-      html += `
-        <div style="background:var(--color-brand-subtle); border:1.5px solid var(--color-brand-primary); border-radius:8px; padding:10px; margin-bottom:12px;">
-          <div style="font-size:0.82rem; font-weight:700; margin-bottom:6px;">いっしょにいる他の参加者にも同じスタンプを押しますか？</div>
-          <button type="button" id="btnStampAllSiblings" class="dads-btn dads-btn-primary" style="min-height:42px; font-size:0.84rem;">
-            <span>全員（あと${unstampedOthers.length}人）にもまとめて押す</span>
-          </button>
-        </div>`;
+      const siblingBox = document.createElement('div');
+      siblingBox.className = 'spot-modal-box';
+      siblingBox.innerHTML = `
+        <div class="spot-modal-sibling-prompt">いっしょにいる みんなにも おす？</div>
+        <button type="button" id="btnStampAllSiblings" class="dads-btn dads-btn-primary dads-btn--compact">
+          <span>みんな（あと${unstampedOthers.length}にん）にも まとめておす</span>
+        </button>`;
+      body.appendChild(siblingBox);
     }
   } else {
-    html += `
-      <div style="padding:12px; background:var(--color-brand-subtle); border:1.5px solid var(--color-brand-primary); border-radius:8px; margin-bottom:12px;">
-        <div style="font-weight:900; color:var(--color-brand-primary); font-size:0.82rem; margin-bottom:3px;">場所のヒント</div>
-        <p style="margin:0; font-size:0.88rem; font-weight:700;">${spot.hintText}</p>
-      </div>`;
+    const hintBox = document.createElement('div');
+    hintBox.className = 'spot-modal-box';
+    hintBox.innerHTML = `
+      <div class="spot-modal-box-title">ばしょの ヒント</div>
+      <p class="spot-modal-box-text has-ruby">${spot.hintHtml}</p>`;
+    body.appendChild(hintBox);
   }
 
-  html += `<p style="margin:0 0 14px; font-size:0.86rem;">${spot.descText}</p>`;
+  const descEl = document.createElement('p');
+  descEl.className = 'spot-modal-desc has-ruby';
+  descEl.innerHTML = spot.descHtml;
+  body.appendChild(descEl);
+
+  const actions = document.createElement('div');
+  actions.className = 'spot-modal-actions';
 
   if (!isStamped) {
-    html += `
-      <div style="display:grid; grid-template-columns:1fr; gap:8px;">
-        <button type="button" id="btnModalScanNow" class="dads-btn dads-btn-vermilion"><span>QRコードをよみとる</span></button>
-        <button type="button" id="btnModalJumpMap" class="dads-btn dads-btn-outline" style="min-height:44px; font-size:0.86rem;"><span>会場マップで場所を見る</span></button>
-      </div>`;
+    actions.innerHTML = `
+      <button type="button" id="btnModalScanNow" class="dads-btn dads-btn-vermilion">
+        <span>QRコードを よみとる</span>
+      </button>
+      <button type="button" id="btnModalCodeNow" class="dads-btn dads-btn-primary dads-btn--compact">
+        <span>4けたの すうじを いれる</span>
+      </button>
+      <button type="button" id="btnModalJumpMap" class="dads-btn dads-btn-outline dads-btn--compact">
+        <span>マップで ばしょを みる</span>
+      </button>`;
   } else if (count >= SPOTS.length && !player.redeemed) {
-    html += '<button type="button" id="btnModalGoVoucher" class="dads-btn dads-btn-primary"><span>景品引換証をひらく</span></button>';
+    actions.innerHTML = `
+      <button type="button" id="btnModalGoVoucher" class="dads-btn dads-btn-primary">
+        <span>ごほうびを もらいにいこう！</span>
+      </button>`;
   } else {
-    html += '<button type="button" id="btnModalCloseDone" class="dads-btn dads-btn-outline"><span>スタンプ帳にもどる</span></button>';
+    const nextUncollected = SPOTS.find((s) => !player.stamps[s.id]);
+    actions.innerHTML = `
+      ${
+        nextUncollected
+          ? `<button type="button" id="btnModalNextSpot" class="dads-btn dads-btn-primary dads-btn--compact">
+              <span>つぎは「${escapeHtml(nextUncollected.shortName)}」を さがそう！</span>
+            </button>`
+          : ''
+      }
+      <button type="button" id="btnModalCloseDone" class="dads-btn dads-btn-outline dads-btn--compact">
+        <span>スタンプちょうに もどる</span>
+      </button>`;
   }
 
-  body.innerHTML = html;
-  modal.classList.add('is-open');
+  body.appendChild(actions);
+  openModal('spotModal');
 
   document.getElementById('btnStampAllSiblings')?.addEventListener('click', () => {
-    const nowIso = new Date().toISOString();
-    state.players.forEach((p) => {
-      if (!p.stamps[spot.id]) {
-        p.stamps[spot.id] = { stampedAt: nowIso, via: 'family' };
-      }
-    });
-    persistState(state);
-    launchConfetti(45, state.motionEnabled);
-    renderAll();
-    openSpotDetailModal(spot.id, false);
-    showToast(`全員のスタンプ帳に「${spot.shortName}」を押印しました！`);
+    const updated = stampAllSiblingsForSpot(state, spot.id);
+    if (updated > 0) {
+      launchRichConfetti('stamp', isMotionAllowed());
+      renderAllViews();
+      openSpotDetailModal(spot.id, false);
+      showToast(`みんなの スタンプちょうに「${spot.shortName}」を おしたよ！`);
+    }
   });
 
   document.getElementById('btnModalScanNow')?.addEventListener('click', () => {
-    closeModal('spotModal');
-    openScannerModal();
+    closeModal('spotModal', false);
+    openScannerModal(false);
+  });
+
+  document.getElementById('btnModalCodeNow')?.addEventListener('click', () => {
+    closeModal('spotModal', false);
+    openScannerModal(true);
   });
 
   document.getElementById('btnModalJumpMap')?.addEventListener('click', () => {
     closeModal('spotModal');
-    state.activeTab = 'map';
     state.activeMapMode = 'park';
-    renderAll();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    switchTab('map');
   });
 
   document.getElementById('btnModalGoVoucher')?.addEventListener('click', () => {
     closeModal('spotModal');
-    state.activeTab = 'voucher';
-    renderAll();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    switchTab('voucher');
+  });
+
+  document.getElementById('btnModalNextSpot')?.addEventListener('click', () => {
+    const nextUncollected = SPOTS.find((s) => !player.stamps[s.id]);
+    if (nextUncollected) {
+      openSpotDetailModal(nextUncollected.id, false);
+    }
   });
 
   document.getElementById('btnModalCloseDone')?.addEventListener('click', () => closeModal('spotModal'));
+}
+
+/* --- Sibling / Family Switcher Modal --- */
+function resetPendingDelete(): void {
+  pendingDeleteIdx = null;
+  if (pendingDeleteTimer !== null) {
+    window.clearTimeout(pendingDeleteTimer);
+    pendingDeleteTimer = null;
+  }
 }
 
 function renderPlayersEditList(): void {
@@ -516,18 +862,21 @@ function renderPlayersEditList(): void {
     .map((p, idx) => {
       const cnt = countPlayerStamps(p);
       const isCur = idx === state.currentPlayerIndex;
+      const isConfirming = pendingDeleteIdx === idx;
       return `
-        <div style="display:flex; align-items:center; gap:8px; background:${isCur ? 'var(--color-brand-subtle)' : 'var(--color-bg-washi)'}; border:2px solid ${isCur ? 'var(--color-brand-primary)' : 'var(--color-border-subtle)'}; border-radius:8px; padding:8px;">
-          <button type="button" data-select-player="${idx}" style="border:none; background:none; padding:0; cursor:pointer; display:flex; align-items:center; gap:6px;" aria-label="${escapeHtml(p.name)}に切り替え">
-            <img src="${base}assets/frog-mascot.webp" alt="" width="30" height="30" style="background:${p.color}; border:1.5px solid #1A1A1C; border-radius:9999px; padding:1px;">
+        <div class="player-row${isCur ? ' is-current' : ''}">
+          <button type="button" class="player-avatar-btn" data-select-player="${idx}" aria-label="${escapeHtml(p.name)}に きりかえる">
+            <img class="player-avatar-dot" src="${base}assets/frog-mascot.webp" alt="" width="32" height="32" data-color-idx="${p.colorIndex}">
           </button>
-          <input type="text" class="dads-input" data-player-name-idx="${idx}" value="${escapeHtml(p.name)}" maxlength="12" placeholder="なまえ" aria-label="参加者${idx + 1}の名前" style="min-height:40px; padding:6px 8px; font-size:0.9rem;">
-          <button type="button" data-select-player="${idx}" style="min-height:40px; padding:4px 8px; border-radius:6px; border:1.5px solid var(--color-brand-primary); background:${isCur ? 'var(--color-brand-primary)' : '#FFF'}; color:${isCur ? '#FFF' : 'var(--color-brand-primary)'}; font-weight:900; font-size:0.74rem; cursor:pointer; white-space:nowrap;">
-            ${isCur ? `選択中 ${cnt}/4` : `切替 ${cnt}/4`}
+          <input type="text" class="dads-input player-name-input" data-player-name-idx="${idx}" value="${escapeHtml(p.name)}" maxlength="12" placeholder="なまえ" aria-label="${idx + 1}にんめの なまえ">
+          <button type="button" class="player-select-btn${isCur ? ' is-current' : ''}" data-select-player="${idx}">
+            ${isCur ? `あそび中 ${cnt}/4` : `かえる ${cnt}/4`}
           </button>
           ${
             state.players.length > 1
-              ? `<button type="button" data-remove-player="${idx}" style="min-height:40px; padding:4px 8px; border-radius:6px; background:#FFF; border:1.5px solid var(--color-accent-vermilion); color:var(--color-accent-vermilion); font-weight:900; font-size:0.74rem; cursor:pointer;">削除</button>`
+              ? `<button type="button" class="player-remove-btn${isConfirming ? ' is-confirming' : ''}" data-remove-player="${idx}">
+                  ${isConfirming ? 'ほんとうに けす？' : 'けす'}
+                </button>`
               : ''
           }
         </div>`;
@@ -535,48 +884,71 @@ function renderPlayersEditList(): void {
     .join('');
 
   if (btnAdd) {
-    btnAdd.style.display = state.players.length >= 5 ? 'none' : 'inline-flex';
+    btnAdd.hidden = state.players.length >= 5;
   }
 
   list.querySelectorAll<HTMLButtonElement>('[data-select-player]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.currentPlayerIndex = Number(btn.getAttribute('data-select-player')) || 0;
+      resetPendingDelete();
+      state.currentPlayerIndex = Number(btn.dataset.selectPlayer) || 0;
       persistState(state);
-      renderAll();
+      renderAllViews();
       renderPlayersEditList();
     });
   });
 
   list.querySelectorAll<HTMLInputElement>('[data-player-name-idx]').forEach((inp) => {
-    inp.addEventListener('input', () => {
-      const i = Number(inp.getAttribute('data-player-name-idx'));
-      if (state.players[i]) {
-        state.players[i].name = inp.value.trim() || DEFAULT_PLAYER_NAMES[i] || `参加者${i + 1}`;
+    const commitName = (immediate: boolean) => {
+      const i = Number(inp.dataset.playerNameIdx);
+      if (!state.players[i]) return;
+      state.players[i].name = inp.value.trim() || DEFAULT_PLAYER_NAMES[i] || `${i + 1}にんめ`;
+      renderHeader();
+      renderHeroProgress();
+      renderVoucher();
+      if (nameSaveTimer !== null) window.clearTimeout(nameSaveTimer);
+      if (immediate) {
         persistState(state);
-        renderHeader();
-        renderHeroProgress();
-        renderVoucher();
+      } else {
+        nameSaveTimer = window.setTimeout(() => persistState(state), 250);
       }
-    });
+    };
+
+    inp.addEventListener('input', () => commitName(false));
+    inp.addEventListener('change', () => commitName(true));
   });
 
   list.querySelectorAll<HTMLButtonElement>('[data-remove-player]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const i = Number(btn.getAttribute('data-remove-player'));
+      const i = Number(btn.dataset.removePlayer);
       if (state.players.length <= 1) return;
+
+      if (pendingDeleteIdx !== i) {
+        resetPendingDelete();
+        pendingDeleteIdx = i;
+        renderPlayersEditList();
+        pendingDeleteTimer = window.setTimeout(() => {
+          resetPendingDelete();
+          renderPlayersEditList();
+        }, 4000);
+        return;
+      }
+
+      resetPendingDelete();
       state.players.splice(i, 1);
       if (state.currentPlayerIndex >= state.players.length) {
         state.currentPlayerIndex = state.players.length - 1;
       }
       persistState(state);
-      renderAll();
+      renderAllViews();
       renderPlayersEditList();
     });
   });
 }
 
+/* --- QR Scanner Modal --- */
 const scanner = createScannerController({
   modalEl: document.getElementById('scannerModal')!,
+  stageEl: document.getElementById('scannerStage')!,
   videoEl: document.getElementById('qrHiddenVideo') as HTMLVideoElement,
   canvasEl: document.getElementById('qrLiveCanvas') as HTMLCanvasElement,
   statusEl: document.getElementById('cameraStatusOverlay')!,
@@ -587,21 +959,25 @@ const scanner = createScannerController({
   }
 });
 
-function openScannerModal(): void {
-  const modal = document.getElementById('scannerModal');
+function openScannerModal(focusCodeInput = false): void {
   const passInp = document.getElementById('passcodeInput') as HTMLInputElement | null;
   if (passInp) passInp.value = '';
-  modal?.classList.add('is-open');
+  openModal('scannerModal');
   scanner.start();
+  if (focusCodeInput && passInp) {
+    requestAnimationFrame(() => passInp.focus());
+  }
 }
 
+/* --- Staff Console Modal (Lazy Dynamic Import) --- */
 async function openStaffConsoleModal(): Promise<void> {
   const modal = document.getElementById('staffModal');
   const posterGrid = document.getElementById('qrPosterGrid');
+  const printSheet = document.getElementById('printPosterSheet');
   if (!modal || !posterGrid) return;
 
-  const staffMod = await import('./features/staffConsole');
-  await staffMod.renderStaffQrPosters(posterGrid);
+  const staffMod = await import('./components/staffConsole');
+  await staffMod.renderStaffQrPosters(posterGrid, printSheet);
   staffMod.bindStaffConsoleEvents({
     container: modal,
     currentPrizeStatus: state.prizeStatus,
@@ -617,14 +993,16 @@ async function openStaffConsoleModal(): Promise<void> {
         if (!player.stamps[sp.id]) player.stamps[sp.id] = { stampedAt: nowIso, via: 'staff' };
       });
       player.redeemed = null;
-      state.lastStampedSpotId = 'kitchen';
+      const lastSpotId = SPOTS[SPOTS.length - 1].id;
       persistState(state);
       closeModal('staffModal');
       state.activeTab = 'rally';
-      playStampChime(true, state.soundEnabled);
-      launchConfetti(70, state.motionEnabled);
-      renderAll();
-      showToast(`${player.name}さんを4スポット完了にしました！`);
+      playStampSound(true, state.soundEnabled);
+      triggerHaptic([40, 50, 70], isMotionAllowed());
+      launchRichConfetti('complete', isMotionAllowed());
+      renderAllViews(lastSpotId);
+      triggerCompleteCardShimmer(document.getElementById('stampGrid'), isMotionAllowed());
+      showToast(`${player.name}を 4つコンプリートにしました！`);
     },
     onResetCurrent: () => {
       const player = getCurrentPlayer(state);
@@ -632,19 +1010,21 @@ async function openStaffConsoleModal(): Promise<void> {
       player.redeemed = null;
       persistState(state);
       closeModal('staffModal');
-      renderAll();
-      showToast(`${player.name}さんのスタンプ帳をリセットしました。`);
+      renderAllViews();
+      showToast(`${player.name}の スタンプちょうを リセットしました。`);
     },
     onPrizeStatusChange: (nextStatus: PrizeStatusMode) => {
       state.prizeStatus = nextStatus;
       persistState(state);
-      renderAll();
-      showToast('景品の在庫ステータスを更新しました。');
+      renderHeroProgress();
+      renderVoucher();
+      showToast('ごほうびの 在庫ステータスを 更新しました。');
     }
   });
-  modal.classList.add('is-open');
+  openModal('staffModal');
 }
 
+/* --- Event Bindings --- */
 function bindEvents(): void {
   document.getElementById('btnToggleFurigana')?.addEventListener('click', () => {
     state.furigana = !state.furigana;
@@ -653,68 +1033,67 @@ function bindEvents(): void {
   });
 
   document.getElementById('btnOpenSettings')?.addEventListener('click', () => {
-    document.getElementById('settingsModal')?.classList.add('is-open');
+    openModal('settingsModal');
   });
-  document.getElementById('btnCloseSettingsModal')?.addEventListener('click', () => closeModal('settingsModal'));
+  document
+    .getElementById('btnCloseSettingsModal')
+    ?.addEventListener('click', () => closeModal('settingsModal'));
 
   document.getElementById('btnToggleMotion')?.addEventListener('click', () => {
     state.motionEnabled = !state.motionEnabled;
     persistState(state);
-    renderAll();
+    renderHeader();
+    renderHeroProgress();
   });
 
   document.getElementById('btnToggleSound')?.addEventListener('click', () => {
     state.soundEnabled = !state.soundEnabled;
     persistState(state);
     renderHeader();
-    if (state.soundEnabled) playStampChime(false, true);
+    if (state.soundEnabled) playStampSound(false, true);
   });
 
   document.getElementById('btnOpenPlayers')?.addEventListener('click', () => {
+    resetPendingDelete();
     renderPlayersEditList();
-    document.getElementById('playersModal')?.classList.add('is-open');
+    openModal('playersModal');
   });
-  document.getElementById('btnClosePlayersModal')?.addEventListener('click', () => closeModal('playersModal'));
-  document.getElementById('btnSavePlayersDone')?.addEventListener('click', () => closeModal('playersModal'));
+  document
+    .getElementById('btnClosePlayersModal')
+    ?.addEventListener('click', () => closeModal('playersModal'));
+  document
+    .getElementById('btnSavePlayersDone')
+    ?.addEventListener('click', () => closeModal('playersModal'));
 
   document.getElementById('btnModalAddPlayer')?.addEventListener('click', () => {
     if (state.players.length >= 5) return;
+    resetPendingDelete();
     const idx = state.players.length;
     state.players.push(createNewPlayer(idx, DEFAULT_PLAYER_NAMES[idx]));
     state.currentPlayerIndex = idx;
     persistState(state);
-    renderAll();
+    renderAllViews();
     renderPlayersEditList();
   });
 
   document.getElementById('btnMascotCheer')?.addEventListener('click', () => {
-    const img = document.getElementById('mascotDisplayImg');
-    if (img && state.motionEnabled) {
-      img.classList.remove('is-popping');
-      void img.offsetWidth;
-      img.classList.add('is-popping');
-    }
+    triggerMascotHop();
+    triggerHaptic(18, isMotionAllowed());
     const sp = document.getElementById('mascotSpeechText');
     if (sp) {
-      sp.textContent = CHEER_MESSAGES[state.cheerIdx % CHEER_MESSAGES.length];
+      sp.innerHTML = CHEER_MESSAGES[state.cheerIdx % CHEER_MESSAGES.length];
       state.cheerIdx += 1;
     }
   });
 
   document.getElementById('btnPrizeStrip')?.addEventListener('click', () => {
-    state.activeTab = 'voucher';
-    renderAll();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    switchTab('voucher');
   });
 
   document.querySelectorAll<HTMLButtonElement>('.nav-item-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const tab = btn.getAttribute('data-tab') as AppTab | null;
-      if (tab) {
-        state.activeTab = tab;
-        renderAll();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
+      const tab = btn.dataset.tab as AppTab | undefined;
+      if (tab) switchTab(tab);
     });
   });
 
@@ -722,30 +1101,32 @@ function bindEvents(): void {
     const player = getCurrentPlayer(state);
     const isComplete = countPlayerStamps(player) >= SPOTS.length;
     if (isComplete && !player.redeemed && state.activeTab !== 'voucher') {
-      state.activeTab = 'voucher';
-      renderAll();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      switchTab('voucher');
     } else {
-      openScannerModal();
+      openScannerModal(false);
     }
   });
 
   document.getElementById('btnShowParkMap')?.addEventListener('click', () => {
     state.activeMapMode = 'park';
-    renderMaps();
+    syncMapView();
   });
   document.getElementById('btnShowCityMap')?.addEventListener('click', () => {
     state.activeMapMode = 'city';
-    renderMaps();
+    syncMapView();
   });
 
-  document.getElementById('btnCloseScanner')?.addEventListener('click', () => closeModal('scannerModal'));
-  document.getElementById('btnCloseSpotModal')?.addEventListener('click', () => closeModal('spotModal'));
+  document
+    .getElementById('btnCloseScanner')
+    ?.addEventListener('click', () => closeModal('scannerModal'));
+  document
+    .getElementById('btnCloseSpotModal')
+    ?.addEventListener('click', () => closeModal('spotModal'));
 
   document.getElementById('qrFileInput')?.addEventListener('change', (e) => {
     const input = e.target as HTMLInputElement;
-    const f = input.files?.[0];
-    if (f) scanner.decodeFile(f);
+    const file = input.files?.[0];
+    if (file) scanner.decodeFile(file);
     input.value = '';
   });
 
@@ -758,7 +1139,7 @@ function bindEvents(): void {
       closeModal('scannerModal');
       awardStamp(matched.id, 'code');
     } else if (fb) {
-      fb.textContent = '番号が違います。ポスター記載の4けた番号を確認してください。';
+      fb.textContent = 'ばんごうが ちがうみたい。ポスターの 4けたの すうじを もういちど みてね！';
     }
   });
 
@@ -768,7 +1149,7 @@ function bindEvents(): void {
     const err = document.getElementById('staffAuthError');
     if (inp) inp.value = '';
     if (err) err.textContent = '';
-    document.getElementById('staffAuthModal')?.classList.add('is-open');
+    openModal('staffAuthModal');
   };
 
   document.getElementById('btnStaffLoginTrigger')?.addEventListener('click', openStaffAuth);
@@ -787,33 +1168,34 @@ function bindEvents(): void {
     }
   });
 
-  document.getElementById('btnCloseStaffAuth')?.addEventListener('click', () => closeModal('staffAuthModal'));
-  document.getElementById('btnCloseStaffModal')?.addEventListener('click', () => closeModal('staffModal'));
+  document
+    .getElementById('btnCloseStaffAuth')
+    ?.addEventListener('click', () => closeModal('staffAuthModal'));
+  document
+    .getElementById('btnCloseStaffModal')
+    ?.addEventListener('click', () => closeModal('staffModal'));
 
   document.getElementById('staffAuthForm')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const inp = document.getElementById('staffPasswordInput') as HTMLInputElement | null;
     const err = document.getElementById('staffAuthError');
     const pw = (inp?.value ?? '').trim().toLowerCase();
-    if (STAFF_PASSCODES.includes(pw)) {
-      closeModal('staffAuthModal');
+    if (getStaffPasscodes().includes(pw)) {
+      closeModal('staffAuthModal', false);
       void openStaffConsoleModal();
     } else if (err) {
       err.textContent = 'パスコードが正しくありません。';
     }
   });
 
-  // Backdrop & Escape Dismissal
-  const modalIds = ['scannerModal', 'spotModal', 'playersModal', 'settingsModal', 'staffAuthModal', 'staffModal'];
-  modalIds.forEach((mId) => {
+  // Backdrop click & Focus trap / Escape key
+  MODAL_IDS.forEach((mId) => {
     document.getElementById(mId)?.addEventListener('click', (ev) => {
       if (ev.target === ev.currentTarget) closeModal(mId);
     });
   });
 
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') modalIds.forEach(closeModal);
-  });
+  document.addEventListener('keydown', handleModalFocusTrap);
 }
 
 function checkUrlAutoStamp(): void {
@@ -839,21 +1221,14 @@ function registerServiceWorker(): void {
   }
 }
 
-// Bootstrap
-const loadedSync = loadStateSync(state);
-bindEvents();
-renderAll();
-checkUrlAutoStamp();
-registerServiceWorker();
-
-if (!loadedSync) {
-  loadFromIdb((idbRaw) => {
-    if (!idbRaw) return;
-    try {
-      hydrateState(state, JSON.parse(idbRaw));
-      renderAll();
-    } catch {
-      // Ignore corrupt backup
-    }
-  });
+/* --- Bootstrap (Race-Condition Free: Hydrate BEFORE URL Auto-Stamp) --- */
+async function bootstrap(): Promise<void> {
+  renderStaticEventData();
+  bindEvents();
+  await initializePersistedState(state);
+  renderAllViews();
+  checkUrlAutoStamp();
+  registerServiceWorker();
 }
+
+void bootstrap();

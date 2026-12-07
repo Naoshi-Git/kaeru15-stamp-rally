@@ -46,9 +46,10 @@ async function attachLocalDistRoute(context) {
       await route.fulfill({ status: 404, body: 'Not found' });
     }
   });
-  // Block external font requests during offline CI test so rendering is instant
+  // Block external font & map tile requests during offline CI test so fallback rendering is verified deterministically
   await context.route('https://fonts.googleapis.com/**', (r) => r.abort());
   await context.route('https://fonts.gstatic.com/**', (r) => r.abort());
+  await context.route('https://cyberjapandata.gsi.go.jp/**', (r) => r.abort());
 }
 
 async function run() {
@@ -74,7 +75,7 @@ async function run() {
 
       await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('.stamp-cell');
-      await wait(150);
+      await wait(180);
 
       const overflow375 = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
       if (overflow375) throw new Error('Horizontal overflow detected at 375px width');
@@ -104,7 +105,7 @@ async function run() {
 
       await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('.stamp-cell');
-      await wait(150);
+      await wait(180);
       await page.screenshot({ path: path.join(SHOT_DIR, 'after_393_rally.png'), fullPage: false });
 
       // Auto-stamp via QR URL query (?spot=ennichi)
@@ -128,31 +129,56 @@ async function run() {
       if (cnt4 !== '4') throw new Error(`Expected count 4, got ${cnt4}`);
       const celVisible = await page.isVisible('#completeCelebrationSlot .celebration-banner');
       if (!celVisible) throw new Error('Celebration banner not visible at 4/4');
-      await wait(200);
+
+      // Verify all 4 transparent PNG stamp images loaded properly
+      const loadedStampImgs = await page.evaluate(() => {
+        const imgs = Array.from(document.querySelectorAll('#stampGrid .stamp-visual__img'));
+        return imgs.filter((img) => img.complete && img.naturalWidth > 0).length;
+      });
+      if (loadedStampImgs !== 4) {
+        throw new Error(`Expected 4 loaded stamp PNG images, got ${loadedStampImgs}`);
+      }
+
+      await wait(350);
       await page.screenshot({ path: path.join(SHOT_DIR, 'after_393_complete.png'), fullPage: true });
 
-      // Switch to Map tab and check both SVG maps
+      // Switch to Map tab and check both Daisen Park map & 3-venue transit guide
       await page.click('#nav-map');
-      await wait(200);
-      await page.screenshot({ path: path.join(SHOT_DIR, 'after_393_map.png'), fullPage: false });
-      await page.click('#btnShowCityMap');
-      await wait(120);
+      await wait(450);
+      const overflowMap = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+      if (overflowMap) throw new Error('Horizontal overflow detected on Daisen map view');
+      await page.screenshot({ path: path.join(SHOT_DIR, 'after_393_map.png'), fullPage: true });
 
-      // Switch to Voucher tab and complete staff redemption
+      await page.click('#btnShowCityMap');
+      await wait(450);
+      const overflowAccess = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+      if (overflowAccess) throw new Error('Horizontal overflow detected on 3-venue access view');
+      await page.screenshot({ path: path.join(SHOT_DIR, 'after_393_access.png'), fullPage: true });
+
+      // Switch to Voucher tab and complete staff hold-to-redeem flow
       await page.click('#nav-voucher');
-      await wait(180);
+      await wait(220);
       await page.screenshot({ path: path.join(SHOT_DIR, 'after_393_voucher.png'), fullPage: false });
+
+      await page.click('details.staff-verify-accordion summary');
       await page.check('#chkStaffConfirm');
-      await page.click('#btnCompleteRedeem');
-      await wait(180);
+      const holdBtn = page.locator('#btnCompleteRedeem');
+      const box = await holdBtn.boundingBox();
+      if (!box) throw new Error('Hold redeem button bounding box not found');
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await wait(1650);
+      await page.mouse.up();
+      await wait(200);
+
       const redeemedText = await page.textContent('#voucherStatusPill');
-      if (redeemedText !== '引換済') throw new Error(`Expected 引換済, got ${redeemedText}`);
+      if (redeemedText !== 'もらったよ！') throw new Error(`Expected もらったよ！, got ${redeemedText}`);
 
       // Multi-player sibling add & switch
       await page.click('#btnOpenPlayers');
       await page.waitForSelector('#playersModal.is-open');
       await page.click('#btnModalAddPlayer');
-      await wait(120);
+      await wait(150);
       await page.click('#btnClosePlayersModal');
       const siblingName = await page.textContent('#headerPlayerName');
       if (siblingName !== 'ふたりめ') throw new Error(`Expected ふたりめ, got ${siblingName}`);
@@ -169,7 +195,7 @@ async function run() {
       await page.click('#btnCloseStaffModal');
 
       await ctx.close();
-      console.log('PASS: 393px full E2E flow (URL QR, 4-digit codes, 4/4 celebration, map, voucher, siblings, staff QR)');
+      console.log('PASS: 393px full E2E flow (URL QR, 4-digit codes, 4 PNG stamps, 4/4 celebration, Daisen map, 3-venue transit, hold-to-redeem, siblings, staff QR)');
     }
 
     if (errors.length > 0) {

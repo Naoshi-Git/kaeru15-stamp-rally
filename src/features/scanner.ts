@@ -1,5 +1,5 @@
 import jsQR from 'jsqr';
-import { resolveSpotFromInput, type SpotConfig } from '../data/spots';
+import { resolveSpotFromInput, type SpotConfig } from '../config/eventData';
 
 export interface ScannerController {
   start: () => void;
@@ -9,6 +9,7 @@ export interface ScannerController {
 
 export function createScannerController(options: {
   modalEl: HTMLElement;
+  stageEl: HTMLElement;
   videoEl: HTMLVideoElement;
   canvasEl: HTMLCanvasElement;
   statusEl: HTMLElement;
@@ -17,6 +18,11 @@ export function createScannerController(options: {
 }): ScannerController {
   let stream: MediaStream | null = null;
   let rafId: number | null = null;
+
+  const setUnavailableState = (unavailable: boolean, message: string) => {
+    options.stageEl.classList.toggle('is-camera-unavailable', unavailable);
+    options.statusEl.textContent = message;
+  };
 
   const drawBackdrop = (message?: string) => {
     const ctx = options.canvasEl.getContext('2d');
@@ -86,16 +92,24 @@ export function createScannerController(options: {
 
   const start = () => {
     options.feedbackEl.textContent = '';
-    drawBackdrop('カメラを起動しています…');
+    setUnavailableState(false, 'カメラを じゅんびしてるよ…');
+    drawBackdrop('カメラを じゅんびしてるよ…');
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      drawBackdrop('下の「写真からよみとる」または「4けた番号」をご利用ください');
+      setUnavailableState(
+        true,
+        'カメラが使えないときは、したの「しゃしんから よみとる」か「4けたの すうじ」で スタンプをおせるよ！'
+      );
       return;
     }
 
     navigator.mediaDevices
       .getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 640 } },
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 640 },
+          height: { ideal: 640 }
+        },
         audio: false
       })
       .then((mediaStream) => {
@@ -109,11 +123,14 @@ export function createScannerController(options: {
         if (playPromise && typeof playPromise.catch === 'function') {
           playPromise.catch(() => {});
         }
-        options.statusEl.textContent = '枠の中に会場のQRコードを合わせてください';
+        setUnavailableState(false, 'わくのなかに QRコードを うつしてね！');
         tickLoop();
       })
       .catch(() => {
-        drawBackdrop('カメラが使えません。「写真からよみとる」または「4けた番号」で押印できます');
+        setUnavailableState(
+          true,
+          'カメラが使えないよ。「しゃしんから よみとる」か「4けたの すうじ」で スタンプをおせるよ！'
+        );
       });
   };
 
@@ -135,10 +152,11 @@ export function createScannerController(options: {
             stop();
             options.onDetected(matched, 'qr');
           } else {
-            options.feedbackEl.textContent = 'かえる祭りスタンプラリー以外のQRコードです。';
+            options.feedbackEl.textContent = 'かえるまつりの QRコードじゃないみたい。もういちど みてね！';
           }
         } else {
-          options.feedbackEl.textContent = 'QRコードを読み取れませんでした。ピントを合わせて大きく写してください。';
+          options.feedbackEl.textContent =
+            'QRコードが よみとれなかったよ。ピントを あわせて おおきく うつしてね！';
         }
       };
       if (typeof ev.target?.result === 'string') {

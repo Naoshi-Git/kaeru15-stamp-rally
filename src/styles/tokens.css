@@ -1,7 +1,7 @@
 /* ==========================================================================
    第15回 堺よさこいかえる祭り ローカルデザインシステム (DADS v2.18 準拠)
    - コントラスト比: 通常文字 4.5:1 以上 / UI境界 3:1 以上
-   - フォーカスリング: DADS基準の黒＋黄二重リング（変更禁止）
+   - フォーカスリング: DADS基準の黒＋黄二重リング
    - タップターゲット: 最小 44x44px
    ========================================================================== */
 
@@ -12,6 +12,7 @@
   --color-brand-primary-active: #14240E;
   --color-brand-subtle: #EDF3E4;          /* 若草ティント */
   --color-brand-lime: #BCCD5D;            /* かえる若草アクセント */
+  --color-brand-ruby-on-dark: #E8ECD8;
 
   --color-accent-vermilion: #C9171E;      /* 朱赤 (vs #FFF: 5.7:1) */
   --color-accent-vermilion-hover: #A31016;
@@ -20,19 +21,44 @@
   --color-accent-gold: #8A5A00;           /* 鳴子・山吹テキスト (vs #FFF: 5.4:1) */
   --color-accent-gold-bright: #FFF102;    /* かえる目玉山吹 (vs #1A1A1C: 16.2:1) */
   --color-accent-gold-bg: #FFF9E0;
+  --color-accent-gold-hover: #FFF3BF;
   --color-accent-obi: #8C331E;            /* 帯の樺茶 */
+
+  /* Stamp Ink Palette (Contract Colors) */
+  --color-stamp-ennichi: #C83E2B;
+  --color-stamp-stage: #1E6B47;
+  --color-stamp-yosakoi: #1E4D8C;
+  --color-stamp-kitchen: #B85A14;
+
+  /* Player Avatar Colors */
+  --color-player-0: #BCCD5D;
+  --color-player-1: #FFD43D;
+  --color-player-2: #FCA5A5;
+  --color-player-3: #93C5FD;
+  --color-player-4: #D8B4FE;
 
   /* Neutral & Surface */
   --color-bg-outer: #E5E1D6;
   --color-bg-washi: #F7F5EE;              /* 生成り和紙ベース */
   --color-surface: #FFFFFF;
+  --color-surface-stamped: #FFFDF8;
   --color-surface-muted: #EFECE2;
+  --color-surface-dark: #161A14;
+  --color-backdrop: rgba(18, 22, 16, 0.72);
+  --color-overlay-dark: rgba(0, 0, 0, 0.84);
+  --color-overlay-light: rgba(255, 253, 248, 0.94);
 
   --color-text-primary: #1A1A1C;          /* 16.4:1 */
   --color-text-secondary: #4B4E47;        /* 8.1:1 */
+  --color-text-on-dark: #FFFFFF;
   --color-border-strong: #2D4B22;         /* 9.0:1 */
   --color-border-ui: #62665E;             /* 5.6:1 */
   --color-border-subtle: #D2CFC3;
+
+  /* Disabled */
+  --color-disabled-bg: #DCDCD8;
+  --color-disabled-text: #595959;
+  --color-disabled-border: #767676;
 
   /* Semantic */
   --color-status-success: #166534;
@@ -52,7 +78,7 @@
   --space-5: 20px;
   --space-6: 24px;
 
-  /* Radius Scale (Clean, disciplined geometry) */
+  /* Radius Scale */
   --radius-xs: 4px;
   --radius-sm: 8px;
   --radius-md: 12px;

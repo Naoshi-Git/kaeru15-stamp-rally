@@ -1,0 +1,278 @@
+/* ==========================================================================
+   Rich Child-Friendly Animations & Micro-Interactions
+   - Respects prefers-reduced-motion: reduce & body.reduce-motion (Zero !important)
+   ========================================================================== */
+
+/* --- Keyframes --- */
+@keyframes mascotBounce {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-9px) scale(1.08) rotate(-4deg); }
+  65% { transform: translateY(2px) scale(0.96) rotate(3deg); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes scanLaser {
+  0% { top: 8%; }
+  50% { top: 88%; }
+  100% { top: 8%; }
+}
+
+/* Stamp wind-up -> "ポンッ！" impact -> elastic bounce settle */
+@keyframes stampDropBounce {
+  0% {
+    transform: scale(2.35) rotate(calc(var(--stamp-rot) - 18deg)) translateY(-16px);
+    opacity: 0;
+  }
+  42% {
+    transform: scale(0.86) rotate(calc(var(--stamp-rot) + 4deg)) translateY(2px);
+    opacity: 1;
+  }
+  68% {
+    transform: scale(1.08) rotate(calc(var(--stamp-rot) - 2deg)) translateY(-2px);
+    opacity: 1;
+  }
+  84% {
+    transform: scale(0.97) rotate(calc(var(--stamp-rot) + 1deg)) translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(var(--stamp-rot)) translateY(0);
+    opacity: 1;
+  }
+}
+
+/* Ink impact ring expanding outward */
+@keyframes stampInkRing {
+  0% {
+    transform: scale(0.55);
+    opacity: 0;
+  }
+  38% {
+    transform: scale(0.7);
+    opacity: 0.78;
+  }
+  100% {
+    transform: scale(1.48);
+    opacity: 0;
+  }
+}
+
+/* 8 directional ink splash sparks */
+@keyframes stampSparkFly {
+  0% {
+    transform: translate(-50%, -50%) translate(0, 0) scale(0.3);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(-50%, -50%) translate(var(--spark-x), var(--spark-y)) scale(0.2);
+    opacity: 0;
+  }
+}
+
+/* Subtle card micro-shake when stamp lands */
+@keyframes cardImpactShake {
+  0%, 35% { transform: translate(0, 0); }
+  45% { transform: translate(0, 3px) scale(0.985); }
+  60% { transform: translate(-1.5px, -1px) scale(1.01); }
+  75% { transform: translate(1.5px, 0); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+
+/* Golden shimmer sweep on 4/4 complete */
+@keyframes shimmerSweep {
+  0% { transform: translateX(-140%) skewX(-22deg); opacity: 0; }
+  25% { opacity: 0.85; }
+  100% { transform: translateX(220%) skewX(-22deg); opacity: 0; }
+}
+
+@keyframes progressSegPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.22, 1.35); }
+  100% { transform: scale(1); }
+}
+
+@keyframes badgePulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.16); }
+}
+
+@keyframes panelFadeIn {
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes modalSheetPop {
+  0% { opacity: 0; transform: translateY(20px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes toastDrop {
+  0% { opacity: 0; transform: translate(-50%, -10px); }
+  100% { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@keyframes bannerPop {
+  0% { opacity: 0; transform: scale(0.94); }
+  65% { opacity: 1; transform: scale(1.02); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+/* --- Applied Motion Classes --- */
+.mascot-img.is-popping {
+  animation: mascotBounce 0.44s cubic-bezier(0.25, 0.9, 0.35, 1.2);
+}
+
+.scan-laser-line {
+  animation: scanLaser 2.2s ease-in-out infinite;
+}
+
+.view-panel.is-active {
+  animation: panelFadeIn 0.2s ease-out;
+}
+
+.modal-backdrop.is-open .modal-sheet {
+  animation: modalSheetPop 0.22s cubic-bezier(0.2, 0.85, 0.3, 1);
+}
+
+.toast-bar.is-visible {
+  animation: toastDrop 0.2s ease-out;
+}
+
+.progress-seg.is-just-filled {
+  animation: progressSegPop 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+
+.nav-badge-dot.is-pulsing {
+  animation: badgePulse 1.4s ease-in-out infinite;
+}
+
+.celebration-banner {
+  animation: bannerPop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+
+/* Stamp impact trigger (on card or modal) */
+.stamp-cell.is-just-stamped {
+  animation: cardImpactShake 0.56s ease-out;
+}
+
+.stamp-visual.is-stamping .stamp-visual__img,
+.stamp-visual.is-stamping .stamp-visual__fallback-svg,
+.stamp-cell.is-just-stamped .stamp-visual__img,
+.stamp-cell.is-just-stamped .stamp-visual__fallback-svg {
+  animation: stampDropBounce 0.62s cubic-bezier(0.18, 0.9, 0.32, 1.15) forwards;
+}
+
+.stamp-visual.is-stamping .stamp-visual__ring,
+.stamp-cell.is-just-stamped .stamp-visual__ring {
+  animation: stampInkRing 0.56s ease-out 0.16s forwards;
+}
+
+.stamp-spark--1 { --spark-x: 0px; --spark-y: -48px; }
+.stamp-spark--2 { --spark-x: 36px; --spark-y: -36px; }
+.stamp-spark--3 { --spark-x: 50px; --spark-y: 0px; }
+.stamp-spark--4 { --spark-x: 34px; --spark-y: 36px; }
+.stamp-spark--5 { --spark-x: 0px; --spark-y: 48px; }
+.stamp-spark--6 { --spark-x: -36px; --spark-y: 36px; }
+.stamp-spark--7 { --spark-x: -50px; --spark-y: 0px; }
+.stamp-spark--8 { --spark-x: -34px; --spark-y: -36px; }
+
+.stamp-visual.is-stamping .stamp-spark,
+.stamp-cell.is-just-stamped .stamp-spark {
+  animation: stampSparkFly 0.48s cubic-bezier(0.15, 0.85, 0.3, 1) 0.18s forwards;
+}
+
+/* Complete shimmer sweep on stamp cards & unlocked voucher */
+.stamp-cell.is-complete-shimmer::after,
+.voucher-card.is-complete-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 241, 2, 0.45) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  z-index: 4;
+  animation: shimmerSweep 0.85s ease-out forwards;
+}
+
+/* Hold-to-redeem progress bar */
+.hold-redeem-btn.is-holding .hold-redeem-fill {
+  transition: transform 1.4s linear;
+  transform: scaleX(1);
+}
+
+/* --- Reduced Motion Support (Zero !important) --- */
+body.reduce-motion .mascot-img.is-popping,
+body.reduce-motion .scan-laser-line,
+body.reduce-motion .view-panel.is-active,
+body.reduce-motion .modal-backdrop.is-open .modal-sheet,
+body.reduce-motion .toast-bar.is-visible,
+body.reduce-motion .progress-seg.is-just-filled,
+body.reduce-motion .nav-badge-dot.is-pulsing,
+body.reduce-motion .celebration-banner,
+body.reduce-motion .stamp-cell.is-just-stamped,
+body.reduce-motion .stamp-visual.is-stamping .stamp-visual__img,
+body.reduce-motion .stamp-visual.is-stamping .stamp-visual__fallback-svg,
+body.reduce-motion .stamp-cell.is-just-stamped .stamp-visual__img,
+body.reduce-motion .stamp-cell.is-just-stamped .stamp-visual__fallback-svg,
+body.reduce-motion .stamp-visual.is-stamping .stamp-visual__ring,
+body.reduce-motion .stamp-cell.is-just-stamped .stamp-visual__ring,
+body.reduce-motion .stamp-visual.is-stamping .stamp-spark,
+body.reduce-motion .stamp-cell.is-just-stamped .stamp-spark,
+body.reduce-motion .stamp-cell.is-complete-shimmer::after,
+body.reduce-motion .voucher-card.is-complete-shimmer::after {
+  animation: none;
+}
+
+body.reduce-motion .stamp-cell,
+body.reduce-motion .dads-btn,
+body.reduce-motion .header-pill-btn,
+body.reduce-motion .player-switch-pill,
+body.reduce-motion .mascot-btn,
+body.reduce-motion .progress-seg {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .mascot-img.is-popping,
+  .scan-laser-line,
+  .view-panel.is-active,
+  .modal-backdrop.is-open .modal-sheet,
+  .toast-bar.is-visible,
+  .progress-seg.is-just-filled,
+  .nav-badge-dot.is-pulsing,
+  .celebration-banner,
+  .stamp-cell.is-just-stamped,
+  .stamp-visual.is-stamping .stamp-visual__img,
+  .stamp-visual.is-stamping .stamp-visual__fallback-svg,
+  .stamp-cell.is-just-stamped .stamp-visual__img,
+  .stamp-cell.is-just-stamped .stamp-visual__fallback-svg,
+  .stamp-visual.is-stamping .stamp-visual__ring,
+  .stamp-cell.is-just-stamped .stamp-visual__ring,
+  .stamp-visual.is-stamping .stamp-spark,
+  .stamp-cell.is-just-stamped .stamp-spark,
+  .stamp-cell.is-complete-shimmer::after,
+  .voucher-card.is-complete-shimmer::after {
+    animation: none;
+  }
+
+  .stamp-cell,
+  .dads-btn,
+  .header-pill-btn,
+  .player-switch-pill,
+  .mascot-btn,
+  .progress-seg {
+    transition: none;
+  }
+}

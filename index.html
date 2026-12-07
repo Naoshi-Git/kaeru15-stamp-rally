@@ -278,6 +278,18 @@
         <div id="cameraStatusOverlay" class="scanner-status-overlay">
           カメラを じゅんびしてるよ…
         </div>
+        <div id="scannerLockOverlay" class="scanner-lock-overlay" hidden aria-live="polite">
+          <div class="scanner-lock-badge">
+            <div class="scanner-lock-spinner" aria-hidden="true"></div>
+            <svg class="scanner-lock-check" viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          </div>
+          <p id="scannerLockLabel" class="scanner-lock-label">QRコードを よみこみ中…</p>
+          <div class="scanner-lock-bar" aria-hidden="true">
+            <div class="scanner-lock-bar__fill"></div>
+          </div>
+        </div>
       </div>
 
       <div class="scanner-file-wrap">

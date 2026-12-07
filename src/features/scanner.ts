@@ -15,7 +15,9 @@ export interface ScannerController {
 
 type QrLocation = NonNullable<ReturnType<typeof jsQR>>['location'];
 
-const LOCK_ON_DELAY_MS = 650;
+const ANALYZING_PHASE_MS = 1100;
+const VERIFIED_PHASE_MS = 850;
+const REDUCED_MOTION_TOTAL_MS = 900;
 
 export function createScannerController(options: {
   modalEl: HTMLElement;
@@ -25,14 +27,18 @@ export function createScannerController(options: {
   statusEl: HTMLElement;
   feedbackEl: HTMLElement;
   onDetected: (spot: SpotConfig, via: 'qr') => void;
+  lockOverlayEl?: HTMLElement | null;
+  lockLabelEl?: HTMLElement | null;
   onMismatch?: (detected: SpotConfig, expected: SpotConfig, via: 'qr') => void;
   onLockOnStart?: (spot: SpotConfig) => void;
+  onLockOnVerified?: (spot: SpotConfig) => void;
 }): ScannerController {
   let stream: MediaStream | null = null;
   let rafId: number | null = null;
   let expectedSpotId: SpotId | null = null;
   let isLockedOn = false;
-  let lockOnTimer: number | null = null;
+  let analyzeTimer: number | null = null;
+  let finishTimer: number | null = null;
 
   const setUnavailableState = (unavailable: boolean, message: string) => {
     options.stageEl.classList.toggle('is-camera-unavailable', unavailable);
@@ -121,12 +127,19 @@ export function createScannerController(options: {
   };
 
   const clearLockOnState = () => {
-    if (lockOnTimer !== null) {
-      window.clearTimeout(lockOnTimer);
-      lockOnTimer = null;
+    if (analyzeTimer !== null) {
+      window.clearTimeout(analyzeTimer);
+      analyzeTimer = null;
+    }
+    if (finishTimer !== null) {
+      window.clearTimeout(finishTimer);
+      finishTimer = null;
     }
     isLockedOn = false;
-    options.stageEl.classList.remove('is-qr-locked');
+    options.stageEl.classList.remove('is-qr-locked', 'is-qr-analyzing', 'is-qr-verified');
+    if (options.lockOverlayEl) {
+      options.lockOverlayEl.hidden = true;
+    }
   };
 
   const stop = () => {
@@ -138,7 +151,7 @@ export function createScannerController(options: {
     if (isLockedOn) return;
     isLockedOn = true;
 
-    // Freeze live video frame on canvas while showing lock-on feedback
+    // Freeze live video frame on canvas while showing 2-phase human-paced lock-on feedback
     if (rafId !== null) {
       cancelAnimationFrame(rafId);
       rafId = null;
@@ -148,17 +161,30 @@ export function createScannerController(options: {
       drawQrLockOnFrame(location);
     }
 
-    options.stageEl.classList.add('is-qr-locked');
-    options.statusEl.textContent = `「${matched.shortName}」を はっけん！よみこみ中…`;
-    options.feedbackEl.textContent = '';
-    options.onLockOnStart?.(matched);
+    const reducedMotion =
+      document.body.classList.contains('reduce-motion') ||
+      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
     const capturedExpectedId = expectedSpotId;
-    lockOnTimer = window.setTimeout(() => {
-      lockOnTimer = null;
-      stop();
+    const expectedSpot = capturedExpectedId ? getSpotById(capturedExpectedId) : undefined;
+    const isMismatch = Boolean(expectedSpot && expectedSpot.id !== matched.id);
 
-      const expectedSpot = capturedExpectedId ? getSpotById(capturedExpectedId) : undefined;
+    // Phase 1: Lock-on & analyzing (1.1s)
+    options.stageEl.classList.remove('is-camera-unavailable', 'is-qr-verified');
+    options.stageEl.classList.add('is-qr-locked', 'is-qr-analyzing');
+    options.statusEl.textContent = 'QRコードを よみこみ中…';
+    options.feedbackEl.textContent = '';
+    if (options.lockOverlayEl) {
+      options.lockOverlayEl.hidden = false;
+    }
+    if (options.lockLabelEl) {
+      options.lockLabelEl.textContent = 'QRコードを よみこみ中…';
+    }
+    options.onLockOnStart?.(matched);
+
+    const completeFlow = () => {
+      finishTimer = null;
+      stop();
       if (expectedSpot && expectedSpot.id !== matched.id) {
         if (options.onMismatch) {
           options.onMismatch(matched, expectedSpot, 'qr');
@@ -167,9 +193,37 @@ export function createScannerController(options: {
         }
         return;
       }
-
       options.onDetected(matched, 'qr');
-    }, LOCK_ON_DELAY_MS);
+    };
+
+    if (reducedMotion) {
+      if (options.lockLabelEl) {
+        options.lockLabelEl.textContent = isMismatch
+          ? 'べつの スポットを はっけん！'
+          : `SPOT ${matched.num}「${matched.shortName}」はっけん！`;
+      }
+      options.stageEl.classList.remove('is-qr-analyzing');
+      options.stageEl.classList.add('is-qr-verified');
+      finishTimer = window.setTimeout(completeFlow, REDUCED_MOTION_TOTAL_MS);
+      return;
+    }
+
+    // Phase 2: Verified spot reveal (0.85s) so user clearly sees what was scanned
+    analyzeTimer = window.setTimeout(() => {
+      analyzeTimer = null;
+      options.stageEl.classList.remove('is-qr-analyzing');
+      options.stageEl.classList.add('is-qr-verified');
+      const verifiedText = isMismatch
+        ? 'べつの スポットを はっけん！'
+        : `SPOT ${matched.num}「${matched.shortName}」はっけん！`;
+      options.statusEl.textContent = verifiedText;
+      if (options.lockLabelEl) {
+        options.lockLabelEl.textContent = verifiedText;
+      }
+      options.onLockOnVerified?.(matched);
+
+      finishTimer = window.setTimeout(completeFlow, VERIFIED_PHASE_MS);
+    }, ANALYZING_PHASE_MS);
   };
 
   const tickLoop = () => {

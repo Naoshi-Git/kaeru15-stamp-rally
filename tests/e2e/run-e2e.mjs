@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
+import QRCode from 'qrcode';
 
 const DIST_DIR = path.resolve(process.cwd(), 'dist');
 const SHOT_DIR = path.resolve(process.cwd(), 'tests/e2e/screenshots');
@@ -210,11 +211,44 @@ async function run() {
       await completeInteractiveStampPress(page, null);
       await page.click('#btnCloseSpotModal');
 
-      // C. Remaining 2 spots via common CTA
-      for (const code of ['2803', '2804']) {
+      // C1. Spot 3 via REAL QR image decode -> verify 2-phase human-paced animation (Analyzing 1.1s -> Verified 0.85s -> Stamp Press)
+      {
+        const qrBuf = await QRCode.toBuffer('KAERU-SPOT-3', { width: 320, margin: 2 });
         await page.click('#btnPrimaryCta');
         await page.waitForSelector('#scannerModal.is-open');
-        await page.fill('#passcodeInput', code);
+        await page.setInputFiles('#qrFileInput', {
+          name: 'spot3-qr.png',
+          mimeType: 'image/png',
+          buffer: qrBuf
+        });
+        // Phase 1: Analyzing
+        await page.waitForSelector('#scannerStage.is-qr-analyzing', { timeout: 3000 });
+        await wait(350);
+        const phase1Text = await page.textContent('#scannerLockLabel');
+        if (!phase1Text?.includes('よみこみ中')) {
+          throw new Error(`Expected Phase 1 analyzing text, got: ${phase1Text}`);
+        }
+        await page.screenshot({ path: path.join(SHOT_DIR, 'after_393_qr_analyzing.png'), fullPage: false });
+
+        // Phase 2: Verified spot reveal
+        await page.waitForSelector('#scannerStage.is-qr-verified', { timeout: 3000 });
+        await wait(250);
+        const phase2Text = await page.textContent('#scannerLockLabel');
+        if (!phase2Text?.includes('よさこいブース')) {
+          throw new Error(`Expected Phase 2 verified spot text, got: ${phase2Text}`);
+        }
+        await page.screenshot({ path: path.join(SHOT_DIR, 'after_393_qr_verified.png'), fullPage: false });
+
+        // Hands off cleanly to interactive stamp press modal
+        await completeInteractiveStampPress(page, null);
+        await page.click('#btnCloseSpotModal');
+      }
+
+      // C2. Spot 4 via common CTA 4-digit passcode
+      {
+        await page.click('#btnPrimaryCta');
+        await page.waitForSelector('#scannerModal.is-open');
+        await page.fill('#passcodeInput', '2804');
         await page.click('#passcodeForm button[type="submit"]');
         await completeInteractiveStampPress(page, null);
         await page.click('#btnCloseSpotModal');

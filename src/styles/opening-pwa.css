@@ -400,26 +400,17 @@
 /* --- Reduced Motion Support (Zero !important) --- */
 body.reduce-motion .opening-splash,
 .opening-splash.is-reduced-motion {
-  transition: opacity 0.2s ease;
-}
-
-body.reduce-motion .opening-splash.is-leaving,
-.opening-splash.is-reduced-motion.is-leaving {
-  transform: translateY(0);
-  opacity: 0;
-}
-
-body.reduce-motion body.reduce-motion .opening-splash.is-reduced-motion .opening-splash.is-reduced-motion .opening-splash__particle {
-  animation: none;
+  transition: opacity 0.16s ease;
 }
 
 body.reduce-motion .opening-splash__mascot-wrap,
-body.reduce-motion body.reduce-motion .opening-splash__title,
+body.reduce-motion .opening-splash__title,
 body.reduce-motion .opening-splash__subtitle,
-body.reduce-motion .opening-splash.is-reduced-motion .opening-splash__mascot-wrap,
-.opening-splash.is-reduced-motion .opening-splash.is-reduced-motion .opening-splash__title,
+body.reduce-motion .opening-splash__footer,
+.opening-splash.is-reduced-motion .opening-splash__mascot-wrap,
+.opening-splash.is-reduced-motion .opening-splash__title,
 .opening-splash.is-reduced-motion .opening-splash__subtitle,
-.opening-splash.is-reduced-motion .opening-splash__skip {
+.opening-splash.is-reduced-motion .opening-splash__footer {
   animation: none;
   opacity: 1;
   transform: none;
@@ -427,30 +418,15 @@ body.reduce-motion .opening-splash.is-reduced-motion .opening-splash__mascot-wra
 
 @media (prefers-reduced-motion: reduce) {
   .opening-splash {
-    transition: opacity 0.2s ease;
-  }
-
-  .opening-splash.is-leaving {
-    transform: translateY(0);
-    opacity: 0;
-  }
-
-    .opening-splash__particle {
-    animation: none;
+    transition: opacity 0.16s ease;
   }
 
   .opening-splash__mascot-wrap,
-    .opening-splash__title,
+  .opening-splash__title,
   .opening-splash__subtitle,
-  .opening-splash__skip {
+  .opening-splash__footer {
     animation: none;
     opacity: 1;
     transform: none;
-  }
-
-  .pwa-install-btn,
-  .pwa-top-banner__cta,
-  .pwa-top-banner__close {
-    transition: none;
   }
 }

@@ -43,7 +43,7 @@ body.is-modal-open {
   overflow: hidden;
 }
 
-[hidden] {
+html body [hidden] {
   display: none;
 }
 

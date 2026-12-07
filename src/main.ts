@@ -11,12 +11,15 @@ import {
   escapeHtml,
   formatTimeHM,
   HAPTIC_PATTERNS,
+  isHapticSupported,
   launchRichConfetti,
   playLockOnSound,
   playStampCardAnimation,
   playStampSound,
+  stopConfetti,
   triggerCompleteCardShimmer,
-  triggerHaptic
+  triggerHaptic,
+  unlockAudioContext
 } from './components/celebration';
 import { playOpeningSplash, shouldPlayOpening } from './components/openingSplash';
 import { createPwaInstallController } from './components/pwaInstall';
@@ -118,6 +121,7 @@ function openModal(id: ModalId): void {
   modal.classList.add('is-open');
   activeModalId = id;
   document.body.classList.add('is-modal-open');
+  document.querySelector('.app-shell')?.setAttribute('inert', '');
 
   requestAnimationFrame(() => {
     const focusables = modal.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
@@ -143,6 +147,7 @@ function closeModal(id: ModalId, restoreFocus = true): void {
   );
   if (!anyOpen) {
     document.body.classList.remove('is-modal-open');
+    document.querySelector('.app-shell')?.removeAttribute('inert');
     if (restoreFocus && lastTriggerEl) {
       lastTriggerEl.focus();
       lastTriggerEl = null;
@@ -262,12 +267,29 @@ function renderHeader(): void {
   if (nameEl) nameEl.textContent = player.name;
   if (avatarEl) avatarEl.dataset.colorIdx = String(player.colorIndex);
 
+  const motionBtn = document.getElementById('btnToggleMotion') as HTMLButtonElement | null;
+  const soundBtn = document.getElementById('btnToggleSound') as HTMLButtonElement | null;
+  const hapticBtn = document.getElementById('btnToggleHaptic') as HTMLButtonElement | null;
   const motionLbl = document.getElementById('labelMotionState');
   const soundLbl = document.getElementById('labelSoundState');
   const hapticLbl = document.getElementById('labelHapticState');
+  const hapticSupported = isHapticSupported();
+
+  if (motionBtn) motionBtn.setAttribute('aria-pressed', String(state.motionEnabled));
+  if (soundBtn) soundBtn.setAttribute('aria-pressed', String(state.soundEnabled));
   if (motionLbl) motionLbl.textContent = state.motionEnabled ? 'ON' : 'OFF';
   if (soundLbl) soundLbl.textContent = state.soundEnabled ? 'ON' : 'OFF';
-  if (hapticLbl) hapticLbl.textContent = state.hapticEnabled ? 'ON' : 'OFF';
+  if (hapticBtn && hapticLbl) {
+    if (hapticSupported) {
+      hapticBtn.disabled = false;
+      hapticBtn.setAttribute('aria-pressed', String(state.hapticEnabled));
+      hapticLbl.textContent = state.hapticEnabled ? 'ON' : 'OFF';
+    } else {
+      hapticBtn.disabled = true;
+      hapticBtn.setAttribute('aria-pressed', 'false');
+      hapticLbl.textContent = '非対応端末';
+    }
+  }
 }
 
 function renderNavigationAndCta(): void {
@@ -721,7 +743,9 @@ function awardStamp(spotId: SpotId, via: StampRecord['via']): void {
     renderAllViews(spot.id);
     triggerMascotHop();
     playStampSound(isComplete, state.soundEnabled);
-    triggerHaptic(isComplete ? HAPTIC_PATTERNS.complete : HAPTIC_PATTERNS.stampImpact, isHapticAllowed());
+    if (isComplete || via === 'staff' || via === 'family') {
+      triggerHaptic(isComplete ? HAPTIC_PATTERNS.complete : HAPTIC_PATTERNS.stampImpact, isHapticAllowed());
+    }
     launchRichConfetti(isComplete ? 'complete' : 'stamp', animateAllowed);
 
     if (isComplete) {
@@ -1004,7 +1028,7 @@ function showScannerMismatch(
   box.hidden = false;
   box.innerHTML = `
     <div class="scanner-mismatch-card__badge">スポットが ちがうよ〜！</div>
-    <p class="scanner-mismatch-card__text">
+    <p class="scanner-mismatch-card__desc">
       よみこんだのは <strong>SPOT ${escapeHtml(detected.num)}「${escapeHtml(detected.shortName)}」</strong> だよ！<br>
       いま えらんでいる「${escapeHtml(expected.shortName)}」とは べつの ばしょみたい。
     </p>
@@ -1041,6 +1065,7 @@ const scanner = createScannerController({
   statusEl: document.getElementById('cameraStatusOverlay')!,
   feedbackEl: document.getElementById('scannerFeedbackMsg')!,
   lockOverlayEl: document.getElementById('scannerLockOverlay'),
+  lockPillEl: document.getElementById('scannerLockPill'),
   lockLabelEl: document.getElementById('scannerLockLabel'),
   onLockOnStart: () => {
     triggerHaptic(HAPTIC_PATTERNS.pressTick, isHapticAllowed());
@@ -1060,6 +1085,7 @@ const scanner = createScannerController({
 });
 
 function openScannerModal(focusCodeInput = false, expectedSpotId: SpotId | null = null): void {
+  stopConfetti();
   scannerExpectedSpotId = expectedSpotId;
   hideScannerMismatch();
 
@@ -1336,6 +1362,8 @@ function bindEvents(): void {
   });
 
   document.addEventListener('keydown', handleModalFocusTrap);
+  window.addEventListener('pointerdown', unlockAudioContext, { once: true, passive: true });
+  window.addEventListener('keydown', unlockAudioContext, { once: true });
 }
 
 function checkUrlAutoStamp(): boolean {
@@ -1376,6 +1404,8 @@ async function bootstrap(): Promise<void> {
   const hasUrlSpot = checkUrlAutoStamp();
   if (shouldPlayOpening(hasUrlSpot, isMotionAllowed())) {
     void playOpeningSplash({ animateAllowed: isMotionAllowed() });
+  } else {
+    document.documentElement.classList.remove('is-boot-splash');
   }
   registerServiceWorker();
 }

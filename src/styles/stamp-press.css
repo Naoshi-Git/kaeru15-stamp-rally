@@ -49,15 +49,6 @@
   }
 }
 
-@keyframes nfcPulseRing {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(45, 75, 34, 0.35);
-  }
-  50% {
-    box-shadow: 0 0 0 6px rgba(188, 205, 93, 0.45);
-  }
-}
-
 /* ==========================================================================
    1. Scanner Enhancements: QR Lock-On, Mismatch Alert Card, NFC Button
    ========================================================================== */
@@ -139,52 +130,11 @@
 }
 
 /* Web NFC Scan Button */
-.scanner-nfc-btn {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 48px;
-  padding: var(--space-2) var(--space-4);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  background-color: var(--color-brand-subtle);
-  color: var(--color-brand-primary);
-  border: 2px solid var(--color-brand-primary);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-heading);
-  font-size: 0.9rem;
-  font-weight: 900;
-  cursor: pointer;
-  transition: background-color 0.16s ease, transform 0.12s ease;
-}
 
-.scanner-nfc-btn:hover {
-  background-color: var(--color-accent-gold-bg);
-}
 
-.scanner-nfc-btn:active {
-  transform: scale(0.98);
-}
 
-.scanner-nfc-btn:focus-visible {
-  outline: 3px solid var(--focus-ring-inner);
-  box-shadow: 0 0 0 6px var(--focus-ring-outer);
-}
 
-.scanner-nfc-btn.is-scanning {
-  background-color: var(--color-brand-primary);
-  color: var(--color-text-on-dark);
-  animation: nfcPulseRing 1.5s ease-in-out infinite;
-}
 
-.scanner-nfc-status {
-  margin: var(--space-1) 0 0;
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--color-text-secondary);
-  text-align: center;
-}
 
 /* ==========================================================================
    2. Stamp Press Modal ("自分で押す" Interactive Stage)
@@ -669,10 +619,9 @@
    ========================================================================== */
 
 body.reduce-motion .scanner-stage.is-qr-locked,
-body.reduce-motion .scanner-nfc-btn.is-scanning,
-body.reduce-motion .stamp-press-sheet.is-impact-shake,
 body.reduce-motion .stamp-press-arrow,
-body.reduce-motion .stamp-press-stage.is-stamped .stamp-press-ripple {
+body.reduce-motion .stamp-press-stage.is-impact-shake,
+body.reduce-motion .stamp-press-stage.is-impact-shake .stamp-press-ripple {
   animation: none;
 }
 
@@ -680,17 +629,15 @@ body.reduce-motion .stamp-press-handle,
 body.reduce-motion .stamp-press-rail-fill,
 body.reduce-motion .stamp-press-meter-fill,
 body.reduce-motion .stamp-press-target,
-body.reduce-motion .stamp-press-hold-btn,
-body.reduce-motion .scanner-nfc-btn {
+body.reduce-motion .stamp-press-hold-btn {
   transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .scanner-stage.is-qr-locked,
-  .scanner-nfc-btn.is-scanning,
-  .stamp-press-sheet.is-impact-shake,
   .stamp-press-arrow,
-  .stamp-press-stage.is-stamped .stamp-press-ripple {
+  .stamp-press-stage.is-impact-shake,
+  .stamp-press-stage.is-impact-shake .stamp-press-ripple {
     animation: none;
   }
 
@@ -698,13 +645,12 @@ body.reduce-motion .scanner-nfc-btn {
   .stamp-press-rail-fill,
   .stamp-press-meter-fill,
   .stamp-press-target,
-  .stamp-press-hold-btn,
-  .scanner-nfc-btn {
+  .stamp-press-hold-btn {
     transition: none;
   }
 }
 
-/* --- 2-Phase Human-Paced QR Reading Overlay --- */
+/* --- 2-Phase Human-Paced QR Reading Overlay (Washi & Hanko Tonmana) --- */
 @keyframes qrLockSpin {
   0% { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
@@ -712,23 +658,44 @@ body.reduce-motion .scanner-nfc-btn {
 
 @keyframes qrLockBarFill {
   0% { transform: scaleX(0.06); }
-  65% { transform: scaleX(0.82); }
+  65% { transform: scaleX(0.84); }
   100% { transform: scaleX(1); }
+}
+
+@keyframes qrLockCardIn {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 @keyframes qrLockCheckPop {
   0% {
     opacity: 0;
-    transform: scale(0.45);
+    transform: scale(0.55) rotate(-12deg);
   }
   65% {
     opacity: 1;
-    transform: scale(1.16);
+    transform: scale(1.1) rotate(3deg);
   }
   100% {
     opacity: 1;
-    transform: scale(1);
+    transform: scale(1) rotate(0deg);
   }
+}
+
+.scanner-stage.is-qr-locked {
+  min-height: 240px;
+}
+
+.scanner-stage.is-qr-locked .scan-reticle,
+.scanner-stage.is-qr-locked .scanner-status-overlay {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .scanner-lock-overlay {
@@ -736,55 +703,58 @@ body.reduce-motion .scanner-nfc-btn {
   inset: 0;
   z-index: 6;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-3);
   padding: var(--space-4);
-  background-color: rgba(20, 36, 14, 0.72);
-  color: var(--color-text-on-dark);
+  background-color: rgba(24, 34, 21, 0.56);
+}
+
+.scanner-lock-card {
+  width: min(260px, 92%);
+  background-color: var(--color-surface-stamped);
+  border: 2px solid var(--color-brand-primary);
+  border-radius: var(--radius-md);
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  box-shadow: 0 10px 28px rgba(18, 22, 16, 0.34);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
   text-align: center;
+  animation: qrLockCardIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.scanner-lock-overlay[hidden] {
-  display: none;
-}
-
-.scanner-stage.is-qr-locked .scanner-status-overlay {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.scanner-lock-badge {
+.scanner-lock-emblem {
   position: relative;
-  width: 68px;
-  height: 68px;
+  width: 56px;
+  height: 56px;
   border-radius: var(--radius-full);
-  background-color: var(--color-brand-primary);
-  border: 3px solid var(--color-accent-gold-bright);
+  background-color: var(--color-brand-subtle);
+  border: 2px solid var(--color-brand-primary);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+  margin-bottom: 2px;
 }
 
 .scanner-lock-spinner {
-  width: 34px;
-  height: 34px;
+  width: 28px;
+  height: 28px;
   border-radius: var(--radius-full);
-  border: 4px solid rgba(255, 255, 255, 0.28);
-  border-top-color: var(--color-accent-gold-bright);
-  animation: qrLockSpin 0.72s linear infinite;
+  border: 3px solid var(--color-border-subtle);
+  border-top-color: var(--color-brand-primary);
+  animation: qrLockSpin 0.76s linear infinite;
 }
 
 .scanner-lock-check {
   display: none;
-  color: var(--color-accent-gold-bright);
+  color: var(--color-surface);
 }
 
-.scanner-stage.is-qr-verified .scanner-lock-badge {
-  background-color: var(--color-status-success);
-  border-color: var(--color-accent-gold-bright);
+.scanner-stage.is-qr-verified .scanner-lock-emblem {
+  background-color: var(--color-accent-vermilion);
+  border-color: var(--color-accent-vermilion);
+  box-shadow: 0 0 0 3px var(--color-surface-stamped), 0 0 0 5px var(--color-accent-vermilion);
 }
 
 .scanner-stage.is-qr-verified .scanner-lock-spinner {
@@ -796,21 +766,36 @@ body.reduce-motion .scanner-nfc-btn {
   animation: qrLockCheckPop 0.36s cubic-bezier(0.22, 1.25, 0.36, 1) forwards;
 }
 
+.scanner-lock-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 10px;
+  border-radius: var(--radius-xs);
+  background-color: var(--color-brand-primary);
+  color: var(--color-text-on-dark);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
 .scanner-lock-label {
   margin: 0;
   font-family: var(--font-heading);
-  font-size: 1.02rem;
+  font-size: 0.96rem;
   font-weight: 900;
-  letter-spacing: 0.03em;
-  color: var(--color-text-on-dark);
-  line-height: 1.4;
+  letter-spacing: 0.02em;
+  color: var(--color-text-primary);
+  line-height: 1.38;
 }
 
 .scanner-lock-bar {
-  width: min(220px, 78%);
-  height: 8px;
+  width: 100%;
+  height: 5px;
+  margin-top: 2px;
   border-radius: var(--radius-full);
-  background-color: rgba(255, 255, 255, 0.24);
+  background-color: var(--color-surface-muted);
   overflow: hidden;
 }
 
@@ -818,7 +803,7 @@ body.reduce-motion .scanner-nfc-btn {
   width: 100%;
   height: 100%;
   border-radius: var(--radius-full);
-  background-color: var(--color-accent-gold-bright);
+  background-color: var(--color-brand-primary);
   transform-origin: left center;
   transform: scaleX(0);
 }
@@ -829,9 +814,10 @@ body.reduce-motion .scanner-nfc-btn {
 
 .scanner-stage.is-qr-verified .scanner-lock-bar__fill {
   transform: scaleX(1);
-  background-color: var(--color-brand-lime);
+  background-color: var(--color-accent-vermilion);
 }
 
+body.reduce-motion .scanner-lock-card,
 body.reduce-motion .scanner-lock-spinner,
 body.reduce-motion .scanner-lock-check,
 body.reduce-motion .scanner-lock-bar__fill {
@@ -839,18 +825,10 @@ body.reduce-motion .scanner-lock-bar__fill {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .scanner-lock-card,
   .scanner-lock-spinner,
   .scanner-lock-check,
   .scanner-lock-bar__fill {
     animation: none;
   }
-}
-
-.scanner-mismatch-card[hidden],
-.scanner-target-banner[hidden] {
-  display: none;
-}
-
-.scanner-stage.is-qr-locked {
-  min-height: 240px;
 }

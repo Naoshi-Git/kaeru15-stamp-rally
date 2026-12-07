@@ -46,6 +46,7 @@ export function playOpeningSplash(options: OpeningSplashOptions): Promise<void> 
   }
 
   if (!force && (!animateAllowed || hasSeenOpening())) {
+    document.documentElement.classList.remove('is-boot-splash');
     onComplete?.();
     return Promise.resolve();
   }
@@ -91,6 +92,8 @@ export function playOpeningSplash(options: OpeningSplashOptions): Promise<void> 
     `;
 
     document.body.appendChild(overlay);
+    // Overlay now covers the viewport in #2D4B22; reveal app-shell cleanly underneath
+    document.documentElement.classList.remove('is-boot-splash');
     try {
       overlay.focus({ preventScroll: true });
     } catch {

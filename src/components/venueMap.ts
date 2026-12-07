@@ -484,10 +484,11 @@ export function createVenueMapController(): VenueMapController {
         minZoom: 11,
         maxZoom: 18,
         zoomControl: true,
-        attributionControl: true,
+        attributionControl: false,
       });
 
       accessLeafletMap = map;
+      L.control.attribution({ prefix: false }).addTo(map);
 
       const bounds = L.latLngBounds(VENUES.map((v) => [v.coords[0], v.coords[1]] as [number, number]));
       const fitOptions: L.FitBoundsOptions = {
@@ -517,7 +518,7 @@ export function createVenueMapController(): VenueMapController {
         if (destroyed || seq !== accessMountSeq) return;
         tileErrors += 1;
         // Only fall back when genuinely offline or zero tiles could load at all
-        if (loadedTiles === 0 && tileErrors >= 8) {
+        if (loadedTiles === 0 && tileErrors >= 4) {
           if (accessTileLayer && accessLeafletMap) {
             accessTileLayer.removeFrom(accessLeafletMap);
             accessTileLayer = null;

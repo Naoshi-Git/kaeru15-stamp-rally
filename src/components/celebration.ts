@@ -27,8 +27,8 @@ export function canAnimate(motionEnabled: boolean): boolean {
   return true;
 }
 
-export function triggerHaptic(pattern: number | number[], animateAllowed: boolean): void {
-  if (!animateAllowed || typeof navigator === 'undefined') return;
+export function triggerHaptic(pattern: number | number[], enabled: boolean): void {
+  if (!enabled || typeof navigator === 'undefined') return;
   try {
     navigator.vibrate?.(pattern);
   } catch {
@@ -49,6 +49,70 @@ function getAudioContext(): AudioContext | null {
     void audioCtx.resume();
   }
   return audioCtx;
+}
+
+export function playLockOnSound(enabled: boolean): void {
+  if (!enabled) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Crisp two-tone electronic lock-on ("ピピッ！")
+    const tones = [
+      { freq: 880, start: 0, dur: 0.065, gain: 0.14 },
+      { freq: 1318.51, start: 0.075, dur: 0.1, gain: 0.17 }
+    ];
+
+    for (const tone of tones) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(tone.freq, now + tone.start);
+      gain.gain.setValueAtTime(0.001, now + tone.start);
+      gain.gain.linearRampToValueAtTime(tone.gain, now + tone.start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + tone.start + tone.dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + tone.start);
+      osc.stop(now + tone.start + tone.dur + 0.015);
+    }
+  } catch {
+    // Ignore audio context restriction
+  }
+}
+
+export function playPressTickSound(progress: number, enabled: boolean): void {
+  if (!enabled) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const clamped = Math.max(0, Math.min(1, progress));
+
+    // Rising playful "ポンポン" tick as stamp is pressed down
+    const baseFreq = 310 + clamped * 460;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = clamped >= 0.95 ? 'sine' : 'triangle';
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(
+      clamped >= 0.95 ? baseFreq * 0.45 : baseFreq * 1.18,
+      now + (clamped >= 0.95 ? 0.11 : 0.065)
+    );
+
+    const peakGain = clamped >= 0.95 ? 0.22 : 0.12 + clamped * 0.05;
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(peakGain, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + (clamped >= 0.95 ? 0.13 : 0.075));
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + (clamped >= 0.95 ? 0.14 : 0.085));
+  } catch {
+    // Ignore audio context restriction
+  }
 }
 
 export function playStampSound(isComplete: boolean, enabled: boolean): void {

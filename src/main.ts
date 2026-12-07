@@ -3,17 +3,23 @@ import './styles/base.css';
 import './styles/components.css';
 import './styles/map.css';
 import './styles/animations.css';
+import './styles/stamp-press.css';
+import './styles/opening-pwa.css';
 
 import {
   canAnimate,
   escapeHtml,
   formatTimeHM,
   launchRichConfetti,
+  playLockOnSound,
   playStampCardAnimation,
   playStampSound,
   triggerCompleteCardShimmer,
   triggerHaptic
 } from './components/celebration';
+import { playOpeningSplash, shouldPlayOpening } from './components/openingSplash';
+import { createPwaInstallController } from './components/pwaInstall';
+import { createStampPressController } from './components/stampPressModal';
 import { createStampVisualElement, getMascotAssetForProgress } from './components/stampVisual';
 import { createVenueMapController, type VenueMapController } from './components/venueMap';
 import {
@@ -25,6 +31,7 @@ import {
   resolveSpotFromInput,
   SPOTS,
   type HighlightItem,
+  type SpotConfig,
   type SpotId
 } from './config/eventData';
 import { createScannerController } from './features/scanner';
@@ -65,6 +72,8 @@ const prefersReducedMotion =
 
 const state = createInitialState(prefersReducedMotion);
 const venueMap: VenueMapController = createVenueMapController();
+const pwaInstall = createPwaInstallController();
+const stampPress = createStampPressController(document.getElementById('stampPressHost') ?? document.body);
 
 let daisenMapMounted = false;
 let accessMapMounted = false;
@@ -74,9 +83,14 @@ let toastTimer: number | null = null;
 let nameSaveTimer: number | null = null;
 let pendingDeleteIdx: number | null = null;
 let pendingDeleteTimer: number | null = null;
+let scannerExpectedSpotId: SpotId | null = null;
 
 function isMotionAllowed(): boolean {
   return canAnimate(state.motionEnabled);
+}
+
+function isHapticAllowed(): boolean {
+  return state.hapticEnabled;
 }
 
 function showToast(msg: string): void {
@@ -249,8 +263,10 @@ function renderHeader(): void {
 
   const motionLbl = document.getElementById('labelMotionState');
   const soundLbl = document.getElementById('labelSoundState');
+  const hapticLbl = document.getElementById('labelHapticState');
   if (motionLbl) motionLbl.textContent = state.motionEnabled ? 'ON' : 'OFF';
   if (soundLbl) soundLbl.textContent = state.soundEnabled ? 'ON' : 'OFF';
+  if (hapticLbl) hapticLbl.textContent = state.hapticEnabled ? 'ON' : 'OFF';
 }
 
 function renderNavigationAndCta(): void {
@@ -636,7 +652,7 @@ function renderVoucher(): void {
       const rec = redeemCurrentPlayer(state);
       if (rec) {
         playStampSound(true, state.soundEnabled);
-        triggerHaptic([35, 50, 60], isMotionAllowed());
+        triggerHaptic([35, 50, 60], isHapticAllowed());
         launchRichConfetti('complete', isMotionAllowed());
         renderNavigationAndCta();
         renderHeroProgress();
@@ -671,6 +687,27 @@ function triggerMascotHop(): void {
   requestAnimationFrame(() => img.classList.add('is-popping'));
 }
 
+function initiateStampFlow(spot: SpotConfig, via: 'qr' | 'code' | 'nfc'): void {
+  const player = getCurrentPlayer(state);
+  if (player.stamps[spot.id]) {
+    showToast(`${player.name}は「${spot.shortName}」を ゲットずみだよ！`);
+    openSpotDetailModal(spot.id, false);
+    return;
+  }
+
+  stampPress.open({
+    spot,
+    playerName: player.name,
+    via,
+    animateAllowed: isMotionAllowed(),
+    soundEnabled: state.soundEnabled,
+    hapticEnabled: isHapticAllowed(),
+    onStamped: () => {
+      awardStamp(spot.id, via);
+    }
+  });
+}
+
 function awardStamp(spotId: SpotId, via: StampRecord['via']): void {
   const spot = getSpotById(spotId);
   if (!spot) return;
@@ -683,7 +720,7 @@ function awardStamp(spotId: SpotId, via: StampRecord['via']): void {
     renderAllViews(spot.id);
     triggerMascotHop();
     playStampSound(isComplete, state.soundEnabled);
-    triggerHaptic(isComplete ? [40, 50, 70] : 35, animateAllowed);
+    triggerHaptic(isComplete ? [40, 50, 70] : 35, isHapticAllowed());
     launchRichConfetti(isComplete ? 'complete' : 'stamp', animateAllowed);
 
     if (isComplete) {
@@ -814,12 +851,12 @@ function openSpotDetailModal(spotId: SpotId, justStamped: boolean): void {
 
   document.getElementById('btnModalScanNow')?.addEventListener('click', () => {
     closeModal('spotModal', false);
-    openScannerModal(false);
+    openScannerModal(false, spot.id);
   });
 
   document.getElementById('btnModalCodeNow')?.addEventListener('click', () => {
     closeModal('spotModal', false);
-    openScannerModal(true);
+    openScannerModal(true, spot.id);
   });
 
   document.getElementById('btnModalJumpMap')?.addEventListener('click', () => {
@@ -945,7 +982,56 @@ function renderPlayersEditList(): void {
   });
 }
 
-/* --- QR Scanner Modal --- */
+/* --- QR Scanner Modal (1-Step Lock-On, Spot Mismatch Check & Web NFC) --- */
+function hideScannerMismatch(): void {
+  const box = document.getElementById('scannerMismatchBox');
+  if (box) {
+    box.hidden = true;
+    box.innerHTML = '';
+  }
+}
+
+function showScannerMismatch(
+  detected: SpotConfig,
+  expected: SpotConfig,
+  via: 'qr' | 'code' | 'nfc'
+): void {
+  const box = document.getElementById('scannerMismatchBox');
+  if (!box) return;
+
+  triggerHaptic([30, 40, 30], isHapticAllowed());
+  box.hidden = false;
+  box.innerHTML = `
+    <div class="scanner-mismatch-card__badge">スポットが ちがうよ〜！</div>
+    <p class="scanner-mismatch-card__text">
+      よみこんだのは <strong>SPOT ${escapeHtml(detected.num)}「${escapeHtml(detected.shortName)}」</strong> だよ！<br>
+      いま えらんでいる「${escapeHtml(expected.shortName)}」とは べつの ばしょみたい。
+    </p>
+    <div class="scanner-mismatch-card__actions">
+      <button type="button" id="btnMismatchStampDetected" class="dads-btn dads-btn-primary dads-btn--compact">
+        <span>このまま「${escapeHtml(detected.shortName)}」をおす</span>
+      </button>
+      <button type="button" id="btnMismatchRetryExpected" class="dads-btn dads-btn-outline dads-btn--compact">
+        <span>もういちど「${escapeHtml(expected.shortName)}」をよみとる</span>
+      </button>
+    </div>`;
+
+  document.getElementById('btnMismatchStampDetected')?.addEventListener('click', () => {
+    hideScannerMismatch();
+    closeModal('scannerModal');
+    initiateStampFlow(detected, via);
+  });
+
+  document.getElementById('btnMismatchRetryExpected')?.addEventListener('click', () => {
+    hideScannerMismatch();
+    const passInp = document.getElementById('passcodeInput') as HTMLInputElement | null;
+    if (passInp) passInp.value = '';
+    const fb = document.getElementById('scannerFeedbackMsg');
+    if (fb) fb.textContent = '';
+    scanner.start(expected.id);
+  });
+}
+
 const scanner = createScannerController({
   modalEl: document.getElementById('scannerModal')!,
   stageEl: document.getElementById('scannerStage')!,
@@ -953,17 +1039,53 @@ const scanner = createScannerController({
   canvasEl: document.getElementById('qrLiveCanvas') as HTMLCanvasElement,
   statusEl: document.getElementById('cameraStatusOverlay')!,
   feedbackEl: document.getElementById('scannerFeedbackMsg')!,
-  onDetected: (spot) => {
+  nfcStatusEl: document.getElementById('scannerNfcStatus'),
+  onLockOnStart: () => {
+    playLockOnSound(state.soundEnabled);
+    triggerHaptic(22, isHapticAllowed());
+  },
+  onMismatch: (detected, expected, via) => {
+    showScannerMismatch(detected, expected, via);
+  },
+  onDetected: (spot, via) => {
+    hideScannerMismatch();
     closeModal('scannerModal');
-    awardStamp(spot.id, 'qr');
+    initiateStampFlow(spot, via);
   }
 });
 
-function openScannerModal(focusCodeInput = false): void {
+function openScannerModal(focusCodeInput = false, expectedSpotId: SpotId | null = null): void {
+  scannerExpectedSpotId = expectedSpotId;
+  hideScannerMismatch();
+
+  const targetBanner = document.getElementById('scannerTargetBanner');
+  if (targetBanner) {
+    const expectedSpot = expectedSpotId ? getSpotById(expectedSpotId) : undefined;
+    if (expectedSpot) {
+      targetBanner.hidden = false;
+      targetBanner.textContent = `SPOT ${expectedSpot.num}「${expectedSpot.shortName}」の QR・ばんごうを よみとってね！`;
+    } else {
+      targetBanner.hidden = true;
+      targetBanner.textContent = '';
+    }
+  }
+
+  const nfcWrap = document.getElementById('scannerNfcWrap');
+  const nfcStatus = document.getElementById('scannerNfcStatus');
+  if (nfcWrap) {
+    nfcWrap.hidden = !scanner.isNfcSupported();
+  }
+  if (nfcStatus) {
+    nfcStatus.textContent = '';
+  }
+
   const passInp = document.getElementById('passcodeInput') as HTMLInputElement | null;
   if (passInp) passInp.value = '';
+  const fb = document.getElementById('scannerFeedbackMsg');
+  if (fb) fb.textContent = '';
+
   openModal('scannerModal');
-  scanner.start();
+  scanner.start(expectedSpotId);
   if (focusCodeInput && passInp) {
     requestAnimationFrame(() => passInp.focus());
   }
@@ -998,7 +1120,7 @@ async function openStaffConsoleModal(): Promise<void> {
       closeModal('staffModal');
       state.activeTab = 'rally';
       playStampSound(true, state.soundEnabled);
-      triggerHaptic([40, 50, 70], isMotionAllowed());
+      triggerHaptic([40, 50, 70], isHapticAllowed());
       launchRichConfetti('complete', isMotionAllowed());
       renderAllViews(lastSpotId);
       triggerCompleteCardShimmer(document.getElementById('stampGrid'), isMotionAllowed());
@@ -1033,6 +1155,8 @@ function bindEvents(): void {
   });
 
   document.getElementById('btnOpenSettings')?.addEventListener('click', () => {
+    const pwaHost = document.getElementById('pwaSettingsHost');
+    if (pwaHost) pwaInstall.renderIntoSettings(pwaHost);
     openModal('settingsModal');
   });
   document
@@ -1051,6 +1175,22 @@ function bindEvents(): void {
     persistState(state);
     renderHeader();
     if (state.soundEnabled) playStampSound(false, true);
+  });
+
+  document.getElementById('btnToggleHaptic')?.addEventListener('click', () => {
+    state.hapticEnabled = !state.hapticEnabled;
+    persistState(state);
+    renderHeader();
+    if (state.hapticEnabled) triggerHaptic(25, true);
+  });
+
+  document.getElementById('btnReplayOpening')?.addEventListener('click', () => {
+    closeModal('settingsModal', false);
+    void playOpeningSplash({ animateAllowed: isMotionAllowed(), force: true });
+  });
+
+  document.getElementById('btnScannerNfc')?.addEventListener('click', () => {
+    void scanner.startNfcScan();
   });
 
   document.getElementById('btnOpenPlayers')?.addEventListener('click', () => {
@@ -1078,7 +1218,7 @@ function bindEvents(): void {
 
   document.getElementById('btnMascotCheer')?.addEventListener('click', () => {
     triggerMascotHop();
-    triggerHaptic(18, isMotionAllowed());
+    triggerHaptic(18, isHapticAllowed());
     const sp = document.getElementById('mascotSpeechText');
     if (sp) {
       sp.innerHTML = CHEER_MESSAGES[state.cheerIdx % CHEER_MESSAGES.length];
@@ -1136,8 +1276,16 @@ function bindEvents(): void {
     const fb = document.getElementById('scannerFeedbackMsg');
     const matched = resolveSpotFromInput(inp?.value ?? '');
     if (matched) {
+      const expectedSpot = scannerExpectedSpotId ? getSpotById(scannerExpectedSpotId) : undefined;
+      if (expectedSpot && matched.id !== expectedSpot.id) {
+        if (fb) fb.textContent = '';
+        scanner.stop();
+        showScannerMismatch(matched, expectedSpot, 'code');
+        return;
+      }
+      hideScannerMismatch();
       closeModal('scannerModal');
-      awardStamp(matched.id, 'code');
+      initiateStampFlow(matched, 'code');
     } else if (fb) {
       fb.textContent = 'ばんごうが ちがうみたい。ポスターの 4けたの すうじを もういちど みてね！';
     }
@@ -1198,18 +1346,21 @@ function bindEvents(): void {
   document.addEventListener('keydown', handleModalFocusTrap);
 }
 
-function checkUrlAutoStamp(): void {
+function checkUrlAutoStamp(): boolean {
   try {
     const query = `${window.location.search || ''}&${window.location.hash || ''}`;
     const matched = resolveSpotFromInput(query);
     if (matched) {
+      const via: 'qr' | 'nfc' = /[?&#]via=nfc(?:[&#]|$)/i.test(query) ? 'nfc' : 'qr';
       state.activeTab = 'rally';
-      awardStamp(matched.id, 'qr');
       window.history?.replaceState?.({}, document.title, window.location.pathname);
+      initiateStampFlow(matched, via);
+      return true;
     }
   } catch {
     // Ignore history API error
   }
+  return false;
 }
 
 function registerServiceWorker(): void {
@@ -1225,9 +1376,15 @@ function registerServiceWorker(): void {
 async function bootstrap(): Promise<void> {
   renderStaticEventData();
   bindEvents();
+  pwaInstall.init();
   await initializePersistedState(state);
   renderAllViews();
-  checkUrlAutoStamp();
+  const pwaBannerHost = document.getElementById('pwaTopBannerHost');
+  if (pwaBannerHost) pwaInstall.renderTopBanner(pwaBannerHost);
+  const hasUrlSpot = checkUrlAutoStamp();
+  if (shouldPlayOpening(hasUrlSpot, isMotionAllowed())) {
+    void playOpeningSplash({ animateAllowed: isMotionAllowed() });
+  }
   registerServiceWorker();
 }
 

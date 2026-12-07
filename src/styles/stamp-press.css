@@ -1,0 +1,705 @@
+/* ==========================================================================
+   Stamp Press Modal & Enhanced QR/NFC Scanner UX Styles
+   - Zero !important declarations
+   - Uses tokens.css custom properties
+   - 375px safe (zero horizontal overflow), >= 44px tap targets, >= 4.5:1 contrast
+   - Supports body.reduce-motion & prefers-reduced-motion: reduce
+   ========================================================================== */
+
+/* --- Keyframes --- */
+@keyframes qrLockGlow {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 241, 2, 0.72), 0 0 0 4px rgba(45, 75, 34, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(255, 241, 2, 0.42), 0 0 0 10px rgba(45, 75, 34, 0.2);
+  }
+  100% {
+    box-shadow: 0 0 0 2px rgba(255, 241, 2, 0.65), 0 0 0 5px rgba(45, 75, 34, 0.45);
+  }
+}
+
+@keyframes pressArrowBounce {
+  0%, 100% {
+    opacity: 0.3;
+    transform: translateY(-2px);
+  }
+  50% {
+    opacity: 0.92;
+    transform: translateY(3px);
+  }
+}
+
+@keyframes stampPressShake {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(0, 5px) scale(0.99); }
+  45% { transform: translate(-2.5px, -2px) scale(1.005); }
+  70% { transform: translate(2.5px, 1px); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+
+@keyframes stampRippleExpand {
+  0% {
+    transform: translate(-50%, -50%) scale(0.35);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.75);
+    opacity: 0;
+  }
+}
+
+@keyframes nfcPulseRing {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(45, 75, 34, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(188, 205, 93, 0.45);
+  }
+}
+
+/* ==========================================================================
+   1. Scanner Enhancements: QR Lock-On, Mismatch Alert Card, NFC Button
+   ========================================================================== */
+
+.scanner-stage.is-qr-locked {
+  border-color: var(--color-brand-primary);
+  box-shadow: 0 0 0 3px var(--color-accent-gold-bright), 0 0 0 6px var(--color-brand-primary);
+  animation: qrLockGlow 0.55s ease-out forwards;
+}
+
+.scanner-stage.is-qr-locked .scan-laser-line {
+  animation: none;
+  opacity: 0;
+}
+
+.scanner-stage.is-qr-locked .scanner-status-overlay {
+  background-color: var(--color-brand-primary);
+  color: var(--color-text-on-dark);
+  border: 2px solid var(--color-accent-gold-bright);
+  font-weight: 900;
+}
+
+/* Spot Mismatch Alert Card */
+.scanner-mismatch-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  background-color: var(--color-status-warning-bg);
+  border: 2px solid var(--color-status-warning-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-3);
+  color: var(--color-text-primary);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.scanner-mismatch-card__badge {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  background-color: var(--color-accent-vermilion);
+  color: var(--color-text-on-dark);
+  font-family: var(--font-heading);
+  font-size: 0.75rem;
+  font-weight: 900;
+  padding: 3px var(--space-2);
+  border-radius: var(--radius-full);
+}
+
+.scanner-mismatch-card__title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 0.96rem;
+  font-weight: 900;
+  color: var(--color-text-primary);
+  line-height: 1.4;
+}
+
+.scanner-mismatch-card__desc {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+}
+
+.scanner-mismatch-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.scanner-mismatch-card__actions button {
+  min-height: 44px;
+  flex: 1 1 132px;
+}
+
+/* Web NFC Scan Button */
+.scanner-nfc-btn {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-2) var(--space-4);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  background-color: var(--color-brand-subtle);
+  color: var(--color-brand-primary);
+  border: 2px solid var(--color-brand-primary);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-heading);
+  font-size: 0.9rem;
+  font-weight: 900;
+  cursor: pointer;
+  transition: background-color 0.16s ease, transform 0.12s ease;
+}
+
+.scanner-nfc-btn:hover {
+  background-color: var(--color-accent-gold-bg);
+}
+
+.scanner-nfc-btn:active {
+  transform: scale(0.98);
+}
+
+.scanner-nfc-btn:focus-visible {
+  outline: 3px solid var(--focus-ring-inner);
+  box-shadow: 0 0 0 6px var(--focus-ring-outer);
+}
+
+.scanner-nfc-btn.is-scanning {
+  background-color: var(--color-brand-primary);
+  color: var(--color-text-on-dark);
+  animation: nfcPulseRing 1.5s ease-in-out infinite;
+}
+
+.scanner-nfc-status {
+  margin: var(--space-1) 0 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+/* ==========================================================================
+   2. Stamp Press Modal ("自分で押す" Interactive Stage)
+   ========================================================================== */
+
+.stamp-press-backdrop {
+  z-index: 120;
+}
+
+.stamp-press-sheet {
+  box-sizing: border-box;
+  background-color: var(--color-bg-washi);
+  overflow-x: hidden;
+}
+
+.stamp-press-sheet.is-impact-shake {
+  animation: stampPressShake 0.42s ease-out;
+}
+
+.stamp-press-head {
+  margin-bottom: var(--space-3);
+}
+
+.stamp-press-badge-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.stamp-press-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.stamp-press-found-badge {
+  display: inline-flex;
+  align-items: center;
+  background-color: var(--color-accent-vermilion);
+  color: var(--color-text-on-dark);
+  font-family: var(--font-heading);
+  font-size: 0.76rem;
+  font-weight: 900;
+  padding: 4px var(--space-3);
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+
+.stamp-press-spot-chip {
+  display: inline-flex;
+  align-items: center;
+  background-color: var(--color-brand-subtle);
+  color: var(--color-brand-primary);
+  border: 1.5px solid var(--color-brand-primary);
+  font-family: var(--font-heading);
+  font-size: 0.78rem;
+  font-weight: 900;
+  padding: 3px var(--space-2);
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+
+.stamp-press-title {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-heading);
+  font-size: 1.06rem;
+  font-weight: 900;
+  color: var(--color-text-primary);
+  line-height: 1.4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.stamp-press-player {
+  color: var(--color-brand-primary);
+}
+
+.stamp-press-via-tag {
+  display: inline-flex;
+  align-items: center;
+  background-color: var(--color-surface);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border-ui);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 6px;
+}
+
+.stamp-press-guide {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  line-height: 1.45;
+}
+
+/* --- Interactive Press Stage --- */
+.stamp-press-stage {
+  --stamp-ink: var(--color-stamp-ennichi);
+  --press-progress: 0;
+  --press-travel: 132px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.stamp-press-track {
+  box-sizing: border-box;
+  position: relative;
+  width: 100%;
+  min-height: 292px;
+  padding: var(--space-4) var(--space-3);
+  border-radius: var(--radius-md);
+  border: 2px solid var(--color-border-strong);
+  background: linear-gradient(
+    180deg,
+    var(--color-brand-subtle) 0%,
+    var(--color-bg-washi) 48%,
+    var(--color-surface-stamped) 100%
+  );
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  touch-action: none;
+  user-select: none;
+  overflow: hidden;
+}
+
+/* Vertical center progress rail */
+.stamp-press-rail {
+  position: absolute;
+  top: 56px;
+  bottom: 84px;
+  left: 50%;
+  width: 10px;
+  transform: translateX(-50%);
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface-muted);
+  border: 1.5px solid var(--color-border-subtle);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.stamp-press-rail-fill {
+  width: 100%;
+  height: 100%;
+  background-color: var(--stamp-ink);
+  transform-origin: top center;
+  transform: scaleY(var(--press-progress));
+  transition: transform 0.14s ease-out;
+}
+
+.stamp-press-stage.is-dragging .stamp-press-rail-fill,
+.stamp-press-stage.is-holding .stamp-press-rail-fill {
+  transition: none;
+}
+
+/* Downward guide arrows */
+.stamp-press-arrows {
+  position: absolute;
+  top: 112px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+  z-index: 2;
+  opacity: calc(1 - var(--press-progress) * 1.4);
+}
+
+.stamp-press-arrow {
+  font-size: 0.72rem;
+  line-height: 1;
+  color: var(--color-brand-primary);
+  animation: pressArrowBounce 1.15s ease-in-out infinite;
+}
+
+.stamp-press-arrow:nth-child(2) {
+  animation-delay: 0.18s;
+}
+
+.stamp-press-arrow:nth-child(3) {
+  animation-delay: 0.36s;
+}
+
+/* Draggable Rubber Stamp Handle */
+.stamp-press-handle {
+  position: relative;
+  z-index: 4;
+  min-width: 112px;
+  min-height: 98px;
+  padding: var(--space-1) var(--space-2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+  border-radius: var(--radius-md);
+  transform: translateY(calc(var(--press-progress) * var(--press-travel)))
+    scale(calc(1 - var(--press-progress) * 0.08));
+  transition: transform 0.28s cubic-bezier(0.22, 1.28, 0.36, 1), opacity 0.2s ease;
+}
+
+.stamp-press-handle:active,
+.stamp-press-stage.is-dragging .stamp-press-handle {
+  cursor: grabbing;
+}
+
+.stamp-press-stage.is-dragging .stamp-press-handle,
+.stamp-press-stage.is-holding .stamp-press-handle {
+  transition: none;
+}
+
+.stamp-press-stage.is-stamped .stamp-press-handle {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(var(--press-travel)) scale(0.84);
+}
+
+.stamp-press-handle:focus-visible {
+  outline: 3px solid var(--focus-ring-inner);
+  box-shadow: 0 0 0 6px var(--focus-ring-outer);
+}
+
+.stamp-press-aura {
+  position: absolute;
+  inset: 8px;
+  border-radius: var(--radius-full);
+  background: radial-gradient(circle, var(--stamp-ink) 0%, transparent 72%);
+  opacity: calc(0.08 + var(--press-progress) * 0.45);
+  transform: scale(calc(0.8 + var(--press-progress) * 0.85));
+  pointer-events: none;
+  z-index: 0;
+}
+
+.stamp-press-handle__svg {
+  position: relative;
+  z-index: 1;
+  display: block;
+  filter: drop-shadow(0 5px 6px rgba(22, 26, 20, 0.22));
+}
+
+.stamp-press-handle__inkpad {
+  fill: var(--stamp-ink);
+}
+
+.stamp-press-handle__label {
+  position: relative;
+  z-index: 1;
+  margin-top: 2px;
+  background-color: var(--color-brand-primary);
+  color: var(--color-text-on-dark);
+  font-family: var(--font-heading);
+  font-size: 0.72rem;
+  font-weight: 900;
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+
+/* Washi Paper Target Pad */
+.stamp-press-target {
+  box-sizing: border-box;
+  position: relative;
+  z-index: 3;
+  width: 156px;
+  height: 156px;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  border: 3px dashed var(--stamp-ink);
+  background-color: var(--color-surface-stamped);
+  box-shadow: inset 0 0 0 4px var(--color-bg-washi);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  cursor: pointer;
+  touch-action: none;
+  overflow: visible;
+  transition: transform 0.14s ease, border-style 0.14s ease;
+}
+
+.stamp-press-target:focus-visible {
+  outline: 3px solid var(--focus-ring-inner);
+  box-shadow: 0 0 0 6px var(--focus-ring-outer);
+}
+
+.stamp-press-stage.is-holding .stamp-press-target,
+.stamp-press-stage.is-dragging .stamp-press-target {
+  transform: scale(calc(1 + var(--press-progress) * 0.04));
+}
+
+.stamp-press-stage.is-stamped .stamp-press-target {
+  border-style: solid;
+  background-color: var(--color-surface);
+}
+
+.stamp-press-target-fill {
+  position: absolute;
+  inset: 4px;
+  border-radius: calc(var(--radius-md) - 4px);
+  background-color: var(--stamp-ink);
+  opacity: calc(var(--press-progress) * 0.18);
+  transform: scale(calc(0.65 + var(--press-progress) * 0.35));
+  pointer-events: none;
+  z-index: 1;
+}
+
+.stamp-press-ripple {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 120px;
+  height: 120px;
+  border-radius: var(--radius-full);
+  border: 4px solid var(--stamp-ink);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.stamp-press-stage.is-stamped .stamp-press-ripple {
+  animation: stampRippleExpand 0.58s ease-out forwards;
+}
+
+.stamp-press-target__prompt {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.stamp-press-stage.is-stamped .stamp-press-target__prompt {
+  opacity: 0;
+}
+
+.stamp-press-target__spot {
+  font-family: var(--font-heading);
+  font-size: 0.95rem;
+  font-weight: 900;
+  color: var(--color-text-primary);
+}
+
+.stamp-press-target__hint {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}
+
+.stamp-press-result {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 4;
+  pointer-events: none;
+}
+
+/* --- Progress Meter & Status --- */
+.stamp-press-meter-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stamp-press-meter {
+  width: 100%;
+  height: 10px;
+  background-color: var(--color-surface-muted);
+  border: 1.5px solid var(--color-border-ui);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.stamp-press-meter-fill {
+  width: 100%;
+  height: 100%;
+  background-color: var(--stamp-ink);
+  transform-origin: left center;
+  transform: scaleX(var(--press-progress));
+  transition: transform 0.14s ease-out;
+}
+
+.stamp-press-stage.is-dragging .stamp-press-meter-fill,
+.stamp-press-stage.is-holding .stamp-press-meter-fill {
+  transition: none;
+}
+
+.stamp-press-status {
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-heading);
+  font-size: 0.86rem;
+  font-weight: 900;
+  color: var(--color-brand-primary);
+  min-height: 1.4em;
+}
+
+/* --- Dedicated Long-Press / Accessible Button --- */
+.stamp-press-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.stamp-press-hold-btn {
+  box-sizing: border-box;
+  position: relative;
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 2.5px solid var(--color-text-primary);
+  background-color: var(--color-brand-primary);
+  color: var(--color-text-on-dark);
+  font-family: var(--font-heading);
+  font-size: 0.96rem;
+  font-weight: 900;
+  cursor: pointer;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, background-color 0.16s ease;
+}
+
+.stamp-press-hold-btn:hover {
+  background-color: var(--color-brand-primary-hover);
+}
+
+.stamp-press-hold-btn:active,
+.stamp-press-hold-btn.is-holding {
+  transform: scale(0.985);
+}
+
+.stamp-press-hold-btn:focus-visible {
+  outline: 3px solid var(--focus-ring-inner);
+  box-shadow: 0 0 0 6px var(--focus-ring-outer);
+}
+
+.stamp-press-hold-btn__fill {
+  position: absolute;
+  inset: 0;
+  background-color: var(--stamp-ink);
+  transform-origin: left center;
+  transform: scaleX(var(--press-progress));
+  opacity: 0.88;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.stamp-press-hold-btn__text {
+  position: relative;
+  z-index: 2;
+}
+
+/* ==========================================================================
+   3. Reduced Motion Support (Zero !important)
+   ========================================================================== */
+
+body.reduce-motion .scanner-stage.is-qr-locked,
+body.reduce-motion .scanner-nfc-btn.is-scanning,
+body.reduce-motion .stamp-press-sheet.is-impact-shake,
+body.reduce-motion .stamp-press-arrow,
+body.reduce-motion .stamp-press-stage.is-stamped .stamp-press-ripple {
+  animation: none;
+}
+
+body.reduce-motion .stamp-press-handle,
+body.reduce-motion .stamp-press-rail-fill,
+body.reduce-motion .stamp-press-meter-fill,
+body.reduce-motion .stamp-press-target,
+body.reduce-motion .stamp-press-hold-btn,
+body.reduce-motion .scanner-nfc-btn {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scanner-stage.is-qr-locked,
+  .scanner-nfc-btn.is-scanning,
+  .stamp-press-sheet.is-impact-shake,
+  .stamp-press-arrow,
+  .stamp-press-stage.is-stamped .stamp-press-ripple {
+    animation: none;
+  }
+
+  .stamp-press-handle,
+  .stamp-press-rail-fill,
+  .stamp-press-meter-fill,
+  .stamp-press-target,
+  .stamp-press-hold-btn,
+  .scanner-nfc-btn {
+    transition: none;
+  }
+}

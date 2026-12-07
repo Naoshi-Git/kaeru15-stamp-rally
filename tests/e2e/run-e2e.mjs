@@ -50,6 +50,25 @@ async function attachLocalDistRoute(context) {
   await context.route('https://fonts.googleapis.com/**', (r) => r.abort());
   await context.route('https://fonts.gstatic.com/**', (r) => r.abort());
   await context.route('https://cyberjapandata.gsi.go.jp/**', (r) => r.abort());
+  await context.route('https://*.basemaps.cartocdn.com/**', (r) => r.abort());
+  await context.route('https://tile.openstreetmap.org/**', (r) => r.abort());
+}
+
+async function completeInteractiveStampPress(page, captureShotName) {
+  await page.waitForSelector('#stampPressModal.is-open');
+  await wait(160);
+  if (captureShotName) {
+    await page.screenshot({ path: path.join(SHOT_DIR, captureShotName), fullPage: false });
+  }
+  // Use the interactive hold-to-press button (750ms hold + 700ms commit display)
+  const pressBtn = page.locator('#btnStampPressHold');
+  const box = await pressBtn.boundingBox();
+  if (!box) throw new Error('Stamp press hold button not found');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await wait(900);
+  await page.mouse.up();
+  await page.waitForSelector('#spotModal.is-open', { timeout: 5000 });
 }
 
 async function run() {
@@ -61,9 +80,13 @@ async function run() {
 
   const errors = [];
   try {
-    // 1. iPhone SE (375x667) layout & Furigana CLS check
+    // 1. iPhone SE (375x667) layout, opening splash & Furigana CLS check
     {
-      const ctx = await browser.newContext({ viewport: { width: 375, height: 667 }, deviceScaleFactor: 2, serviceWorkers: LIVE_URL ? 'allow' : 'block' });
+      const ctx = await browser.newContext({
+        viewport: { width: 375, height: 667 },
+        deviceScaleFactor: 2,
+        serviceWorkers: LIVE_URL ? 'allow' : 'block'
+      });
       await attachLocalDistRoute(ctx);
       const page = await ctx.newPage();
       page.on('pageerror', (e) => errors.push(`375 pageerror: ${e.message}`));
@@ -74,17 +97,30 @@ async function run() {
       });
 
       await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('.opening-splash');
+      await wait(350);
+      await page.screenshot({ path: path.join(SHOT_DIR, 'after_375_opening.png'), fullPage: false });
+      // Tap to skip opening splash
+      await page.click('.opening-splash');
+      await page.waitForSelector('.opening-splash', { state: 'detached' });
+
       await page.waitForSelector('.stamp-cell');
       await wait(180);
 
-      const overflow375 = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+      const overflow375 = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+      );
       if (overflow375) throw new Error('Horizontal overflow detected at 375px width');
 
       // Check Furigana ON/OFF does not shift header or ledger height
-      const beforeTop = await page.evaluate(() => document.querySelector('.ledger-card')?.getBoundingClientRect().top ?? 0);
+      const beforeTop = await page.evaluate(
+        () => document.querySelector('.ledger-card')?.getBoundingClientRect().top ?? 0
+      );
       await page.click('#btnToggleFurigana');
       await wait(120);
-      const afterTop = await page.evaluate(() => document.querySelector('.ledger-card')?.getBoundingClientRect().top ?? 0);
+      const afterTop = await page.evaluate(
+        () => document.querySelector('.ledger-card')?.getBoundingClientRect().top ?? 0
+      );
       if (Math.abs(beforeTop - afterTop) > 2) {
         throw new Error(`Furigana toggle caused layout shift: before=${beforeTop}, after=${afterTop}`);
       }
@@ -93,35 +129,65 @@ async function run() {
 
       await page.screenshot({ path: path.join(SHOT_DIR, 'after_375_rally.png'), fullPage: false });
       await ctx.close();
-      console.log('PASS: 375px viewport, zero horizontal overflow, zero Furigana CLS');
+      console.log('PASS: 375px viewport, opening splash, zero horizontal overflow, zero Furigana CLS');
     }
 
-    // 2. iPhone 16 (393x852) full user journey
+    // 2. iPhone 16 (393x852) full user journey with new UX features
     {
-      const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, serviceWorkers: LIVE_URL ? 'allow' : 'block' });
+      const ctx = await browser.newContext({
+        viewport: { width: 393, height: 852 },
+        deviceScaleFactor: 2,
+        serviceWorkers: LIVE_URL ? 'allow' : 'block'
+      });
       await attachLocalDistRoute(ctx);
       const page = await ctx.newPage();
       page.on('pageerror', (e) => errors.push(`393 pageerror: ${e.message}`));
 
       await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+      // Skip opening splash
+      const splash = page.locator('.opening-splash');
+      if (await splash.isVisible().catch(() => false)) {
+        await splash.click();
+        await page.waitForSelector('.opening-splash', { state: 'detached' });
+      }
       await page.waitForSelector('.stamp-cell');
       await wait(180);
       await page.screenshot({ path: path.join(SHOT_DIR, 'after_393_rally.png'), fullPage: false });
 
-      // Auto-stamp via QR URL query (?spot=ennichi)
-      await page.goto(`${BASE_URL}?spot=ennichi`, { waitUntil: 'domcontentloaded' });
+      // A. Spot mismatch test: Open SPOT 01 (ennichi) -> scan/code -> enter 2802 (stage) -> verify mismatch card!
+      await page.click('[data-spot-card="ennichi"]');
       await page.waitForSelector('#spotModal.is-open');
+      await page.click('#btnModalCodeNow');
+      await page.waitForSelector('#scannerModal.is-open');
+      await page.fill('#passcodeInput', '2802');
+      await page.click('#passcodeForm button[type="submit"]');
+      await page.waitForSelector('#scannerMismatchBox:not([hidden])');
+      await wait(120);
+      await page.screenshot({ path: path.join(SHOT_DIR, 'after_393_mismatch.png'), fullPage: false });
+
+      // Retry expected spot (ennichi -> 2801) -> interactive stamp press!
+      await page.click('#btnMismatchRetryExpected');
+      await page.fill('#passcodeInput', '2801');
+      await page.click('#passcodeForm button[type="submit"]');
+      await completeInteractiveStampPress(page, 'after_393_stamp_press.png');
       await page.click('#btnCloseSpotModal');
       const cnt1 = await page.textContent('#stampCountText');
-      if (cnt1 !== '1') throw new Error(`Expected count 1 after URL stamp, got ${cnt1}`);
+      if (cnt1 !== '1') throw new Error(`Expected count 1 after interactive press, got ${cnt1}`);
 
-      // Stamp remaining 3 spots via 4-digit passcode
-      for (const code of ['2802', '2803', '2804']) {
+      // B. NFC/QR URL deep-link (?spot=stage&via=nfc) -> opens interactive stamp press!
+      await page.goto(`${BASE_URL}?spot=stage&via=nfc`, { waitUntil: 'domcontentloaded' });
+      await completeInteractiveStampPress(page, null);
+      await page.click('#btnCloseSpotModal');
+      const cnt2 = await page.textContent('#stampCountText');
+      if (cnt2 !== '2') throw new Error(`Expected count 2 after NFC URL stamp, got ${cnt2}`);
+
+      // C. Stamp remaining 2 spots via common bottom CTA (no mismatch restriction!)
+      for (const code of ['2803', '2804']) {
         await page.click('#btnPrimaryCta');
         await page.waitForSelector('#scannerModal.is-open');
         await page.fill('#passcodeInput', code);
         await page.click('#passcodeForm button[type="submit"]');
-        await page.waitForSelector('#spotModal.is-open');
+        await completeInteractiveStampPress(page, null);
         await page.click('#btnCloseSpotModal');
       }
 
@@ -142,20 +208,36 @@ async function run() {
       await wait(350);
       await page.screenshot({ path: path.join(SHOT_DIR, 'after_393_complete.png'), fullPage: true });
 
-      // Switch to Map tab and check both Daisen Park map & 3-venue transit guide
+      // D. Switch to Map tab: Daisen Park illustration-only map (NO real map / GPS button)
       await page.click('#nav-map');
       await wait(450);
-      const overflowMap = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+      const hasParkLeaflet = await page.locator('#daisenMapHost .leaflet-container').count();
+      if (hasParkLeaflet !== 0) {
+        throw new Error('Expected Daisen Park map to use illustration-only view (no Leaflet map)');
+      }
+      const overflowMap = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+      );
       if (overflowMap) throw new Error('Horizontal overflow detected on Daisen map view');
       await page.screenshot({ path: path.join(SHOT_DIR, 'after_393_map.png'), fullPage: true });
 
+      // E. 3-venue access map & larger transit guide
       await page.click('#btnShowCityMap');
       await wait(450);
-      const overflowAccess = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+      const overflowAccess = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+      );
       if (overflowAccess) throw new Error('Horizontal overflow detected on 3-venue access view');
       await page.screenshot({ path: path.join(SHOT_DIR, 'after_393_access.png'), fullPage: true });
 
-      // Switch to Voucher tab and complete staff hold-to-redeem flow
+      // F. Settings modal (Haptic toggle, Replay Opening, PWA Install Guide)
+      await page.click('#btnOpenSettings');
+      await page.waitForSelector('#settingsModal.is-open');
+      await wait(160);
+      await page.screenshot({ path: path.join(SHOT_DIR, 'after_393_settings.png'), fullPage: false });
+      await page.click('#btnCloseSettingsModal');
+
+      // G. Voucher tab and staff hold-to-redeem flow
       await page.click('#nav-voucher');
       await wait(220);
       await page.screenshot({ path: path.join(SHOT_DIR, 'after_393_voucher.png'), fullPage: false });
@@ -174,7 +256,7 @@ async function run() {
       const redeemedText = await page.textContent('#voucherStatusPill');
       if (redeemedText !== 'もらったよ！') throw new Error(`Expected もらったよ！, got ${redeemedText}`);
 
-      // Multi-player sibling add & switch
+      // H. Multi-player sibling add & switch
       await page.click('#btnOpenPlayers');
       await page.waitForSelector('#playersModal.is-open');
       await page.click('#btnModalAddPlayer');
@@ -183,7 +265,7 @@ async function run() {
       const siblingName = await page.textContent('#headerPlayerName');
       if (siblingName !== 'ふたりめ') throw new Error(`Expected ふたりめ, got ${siblingName}`);
 
-      // Staff menu auth & QR poster rendering
+      // I. Staff menu auth & QR poster rendering
       await page.click('#btnStaffLoginTrigger');
       await page.waitForSelector('#staffAuthModal.is-open');
       await page.fill('#staffPasswordInput', '0228');
@@ -195,7 +277,9 @@ async function run() {
       await page.click('#btnCloseStaffModal');
 
       await ctx.close();
-      console.log('PASS: 393px full E2E flow (URL QR, 4-digit codes, 4 PNG stamps, 4/4 celebration, Daisen map, 3-venue transit, hold-to-redeem, siblings, staff QR)');
+      console.log(
+        'PASS: 393px full E2E flow (opening, mismatch alert, interactive stamp press, NFC URL, 4/4 celebration, illust-only park map, 3-venue transit, PWA settings, redeem, siblings, staff QR)'
+      );
     }
 
     if (errors.length > 0) {

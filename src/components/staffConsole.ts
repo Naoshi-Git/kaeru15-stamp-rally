@@ -6,7 +6,7 @@ export function getPublicAppBaseUrl(): string {
   if (typeof window !== 'undefined' && window.location && window.location.href.startsWith('http')) {
     return window.location.href.split('?')[0].split('#')[0];
   }
-  return 'https://naoshi-git.github.io/kaeru15-stamp-rally/';
+  return 'https://matsuri-fes.github.io/kaeru-stamp-rally/';
 }
 
 function buildPosterCardsHtml(idPrefix: string): string {

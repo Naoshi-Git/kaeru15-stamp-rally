@@ -8,8 +8,8 @@ const SHOT_DIR = path.resolve(process.cwd(), 'tests/e2e/screenshots');
 fs.mkdirSync(SHOT_DIR, { recursive: true });
 
 const LIVE_URL = process.env.E2E_URL || '';
-const BASE_ORIGIN = 'https://naoshi-git.github.io';
-const BASE_PATH = '/kaeru15-stamp-rally/';
+const BASE_ORIGIN = 'https://matsuri-fes.github.io';
+const BASE_PATH = '/kaeru-stamp-rally/';
 const BASE_URL = LIVE_URL || `${BASE_ORIGIN}${BASE_PATH}`;
 
 // 1x1 light beige PNG tile for deterministic online OSM map testing in CI

@@ -18,6 +18,7 @@ describe('Spot resolution (QR token, passcode, URL query, legacy aliases)', () =
   it('resolves all 4 spots by passcode, token, URL param, and legacy IDs', () => {
     expect(resolveSpotFromInput('2801')?.id).toBe('ennichi');
     expect(resolveSpotFromInput('KAERU-SPOT-2')?.id).toBe('stage');
+    expect(resolveSpotFromInput('https://matsuri-fes.github.io/kaeru-stamp-rally/?spot=yosakoi')?.id).toBe('yosakoi');
     expect(resolveSpotFromInput('https://naoshi-git.github.io/kaeru15-stamp-rally/?spot=yosakoi')?.id).toBe('yosakoi');
     expect(resolveSpotFromInput('#spot=kitchen')?.id).toBe('kitchen');
     // Legacy QR ID aliases remain supported

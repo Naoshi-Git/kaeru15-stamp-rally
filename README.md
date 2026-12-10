@@ -2,7 +2,8 @@
 
 2027年2月28日（日）開催「第15回 堺よさこいかえる祭り」（主催：祭りFES実行委員会）の大仙公園会場向けデジタルスタンプラリー Web アプリ（PWA）です。
 
-- **公開URL（GitHub Pages）**: https://naoshi-git.github.io/kaeru15-stamp-rally/
+- **公開URL（GitHub Pages）**: https://matsuri-fes.github.io/kaeru-stamp-rally/
+- **リポジトリ方針**: スタンプラリーはイベント別に管理します（かえる祭り版: `matsuri-fes/kaeru-stamp-rally`、将来Sailing版を作成する場合は `matsuri-fes/sailing-stamp-rally`）。
 
 ## 主な機能
 - **4スポット巡回スタンプ台帳**（縁日／審査員席／よさこいブース／キッチンカー、どこからでもスタートOK）
@@ -36,12 +37,11 @@ npm run test:e2e  # Playwright (Headless Chromium) E2E ＆ レイアウト検証
 ## 引き継ぎ・参照資料ガイド（開発者・AIエージェント向け）
 
 ### リポジトリ内の主要ファイル
-- `src/data/event.ts`：開催日時・会場アクセス・景品構成・問い合わせ先などのイベント定数
-- `src/data/spots.ts`：4スポットの定義・QRコード識別情報・スタンプ設定
-- `src/store/rallyStore.ts`：参加者（最大5名）のスタンプ状態・景品引換状態・永続化ロジック
+- `src/config/eventData.ts`：開催日時・会場アクセス・景品構成・4スポット定義・QRコード識別情報などのイベント定数
+- `src/state/store.ts`：参加者（最大5名）のスタンプ状態・景品引換状態・永続化ロジック
 - `src/features/scanner.ts`：`jsqr` によるオフラインQR読み取り（カメラ／画像／4けた番号入力）
-- `src/features/venueMap.ts`：大仙公園インタラクティブSVGマップおよび全3会場アクセス図
-- `src/features/staffConsole.ts`：遅延読み込みされるスタッフ用管理画面（QRポスター生成・在庫切替）
+- `src/components/venueMap.ts`：大仙公園インタラクティブSVGマップおよび全3会場アクセス図
+- `src/components/staffConsole.ts`：遅延読み込みされるスタッフ用管理画面（QRポスター生成・在庫切替）
 - `src/styles/tokens.css` / `base.css` / `components.css`：DADS v2.18 準拠のデザインシステム
 - `tests/e2e/run-e2e.mjs`：Playwright による実機解像度（375×667 / 393×852）E2E・レイアウト検証スクリプト
 

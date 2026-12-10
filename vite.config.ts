@@ -24,7 +24,7 @@ function injectSwPrecacheAssets(): Plugin {
 }
 
 export default defineConfig({
-  base: '/kaeru15-stamp-rally/',
+  base: '/kaeru-stamp-rally/',
   plugins: [injectSwPrecacheAssets()],
   build: {
     outDir: 'dist',

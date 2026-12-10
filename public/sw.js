@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kaeru15-rally-v5';
+const CACHE_NAME = 'kaeru-rally-v6';
 const CORE_ASSETS = [
   './',
   './index.html',
